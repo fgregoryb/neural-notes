@@ -6,7 +6,11 @@ export function useAuth() {
   const loading = ref(false)
   const error = ref<string | null>(null)
 
+  const initialized = useState('auth-initialized', () => false)
+
   async function init() {
+    if (initialized.value) return
+    initialized.value = true
     const supabase = useSupabase()
     const { data } = await supabase.auth.getSession()
     user.value = data.session?.user ?? null
