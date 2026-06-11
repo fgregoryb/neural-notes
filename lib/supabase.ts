@@ -2,25 +2,37 @@ import { createClient } from '@supabase/supabase-js'
 import { useRuntimeConfig } from '#imports'
 import type { Note, Connection, Cluster } from '~/types'
 
+// Interfaces lack implicit index signatures, so they fail postgrest-js's
+// `Record<string, unknown>` constraint and collapse query types to `never`.
+// Mapping them through this helper restores assignability.
+type Mapped<T> = { [K in keyof T]: T[K] }
+
 export type Database = {
   public: {
     Tables: {
       notes: {
-        Row: Note
-        Insert: Omit<Note, 'id' | 'created_at' | 'updated_at'>
-        Update: Partial<Omit<Note, 'id' | 'user_id'>>
+        Row: Mapped<Note>
+        Insert: Mapped<Omit<Note, 'id' | 'created_at' | 'updated_at'>>
+        Update: Partial<Mapped<Omit<Note, 'id' | 'user_id'>>>
+        Relationships: []
       }
       connections: {
-        Row: Connection
-        Insert: Omit<Connection, 'id' | 'created_at'>
-        Update: Partial<Omit<Connection, 'id'>>
+        Row: Mapped<Connection>
+        Insert: Mapped<Omit<Connection, 'id' | 'created_at'>>
+        Update: Partial<Mapped<Omit<Connection, 'id'>>>
+        Relationships: []
       }
       clusters: {
-        Row: Cluster
-        Insert: Omit<Cluster, 'id'>
-        Update: Partial<Omit<Cluster, 'id' | 'user_id'>>
+        Row: Mapped<Cluster>
+        Insert: Mapped<Omit<Cluster, 'id'>>
+        Update: Partial<Mapped<Omit<Cluster, 'id' | 'user_id'>>>
+        Relationships: []
       }
     }
+    Views: Record<string, never>
+    Functions: Record<string, never>
+    Enums: Record<string, never>
+    CompositeTypes: Record<string, never>
   }
 }
 
