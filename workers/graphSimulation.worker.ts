@@ -49,6 +49,18 @@ export function resolveLinks(rawEdges: GraphEdge[], nodeMap: Map<string, SimNode
     .filter((l): l is SimLink => l !== null)
 }
 
+// Pure helper (exported for unit tests): maps raw nodes to sim nodes,
+// carrying over the current position/velocity (and pin, if any) of nodes
+// that already exist so an UPDATE doesn't reset the whole layout.
+export function mergeNodePositions(rawNodes: GraphNode[], prev: Map<string, SimNode>): SimNode[] {
+  return rawNodes.map(n => {
+    const old = prev.get(n.id)
+    return old
+      ? ({ ...n, x: old.x, y: old.y, vx: old.vx, vy: old.vy, fx: old.fx, fy: old.fy } as SimNode)
+      : ({ ...n } as SimNode)
+  })
+}
+
 function initSimulation(rawNodes: GraphNode[], rawEdges: GraphEdge[], width: number, height: number) {
   lastWidth = width
   lastHeight = height
@@ -57,7 +69,10 @@ function initSimulation(rawNodes: GraphNode[], rawEdges: GraphEdge[], width: num
   // self-terminates — stop it before replacing the reference
   simulation?.stop()
 
-  nodes = rawNodes.map(n => ({ ...n })) as SimNode[]
+  // Preserve positions of nodes that already exist (no-op on first INIT —
+  // `nodes` is empty then), so UPDATE doesn't discard the current layout.
+  const prev = buildNodeMap(nodes)
+  nodes = mergeNodePositions(rawNodes, prev)
   const nodeMap = buildNodeMap(nodes)
   links = resolveLinks(rawEdges, nodeMap)
 

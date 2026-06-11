@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildNodeMap, resolveLinks, type SimNode } from '~/workers/graphSimulation.worker'
+import { buildNodeMap, mergeNodePositions, resolveLinks, type SimNode } from '~/workers/graphSimulation.worker'
 import type { GraphEdge, GraphNode } from '~/types'
 
 function makeNode(id: string): GraphNode {
@@ -73,5 +73,24 @@ describe('graphSimulation worker helpers', () => {
 
   it('resolveLinks returns empty array for no edges', () => {
     expect(resolveLinks([], buildNodeMap([]))).toEqual([])
+  })
+
+  it('mergeNodePositions carries over position, velocity and pin of existing nodes', () => {
+    const existing: SimNode = { ...makeNode('a'), x: 123, y: 456, vx: 7, vy: -7, fx: 123, fy: 456 }
+    const prev = buildNodeMap([existing])
+    const merged = mergeNodePositions([makeNode('a'), makeNode('b')], prev)
+
+    expect(merged).toHaveLength(2)
+    // existing node keeps its current state
+    expect(merged[0]).toMatchObject({ id: 'a', x: 123, y: 456, vx: 7, vy: -7, fx: 123, fy: 456 })
+    // new node keeps its incoming coords
+    expect(merged[1]).toMatchObject({ id: 'b', x: 0, y: 0 })
+  })
+
+  it('mergeNodePositions with empty prev map copies raw nodes (INIT path)', () => {
+    const raw = [makeNode('a')]
+    const merged = mergeNodePositions(raw, new Map())
+    expect(merged[0]).not.toBe(raw[0]) // copied, not aliased
+    expect(merged[0]).toMatchObject({ id: 'a', x: 0, y: 0 })
   })
 })

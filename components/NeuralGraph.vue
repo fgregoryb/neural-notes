@@ -52,9 +52,24 @@ let animFrameId: number | null = null
 let worker: Worker | null = null
 let startTime = 0
 let dragging = false
+// Did the last drag actually move the node? If so, swallow the click that
+// the browser fires after mouseup so it doesn't select/emit.
+let dragMoved = false
 
 // --- Particle progress per edge (non-reactive) ---
 const particleOffsets = new Map<string, number>()
+
+// Direct neighbors of the hovered node — they stay bright while the rest dim.
+const neighborIds = computed<Set<string>>(() => {
+  const ids = new Set<string>()
+  const hovered = hoveredNodeId.value
+  if (!hovered) return ids
+  for (const edge of props.edges) {
+    if (edge.source === hovered) ids.add(edge.target)
+    else if (edge.target === hovered) ids.add(edge.source)
+  }
+  return ids
+})
 
 // --- Tooltip ---
 const tooltip = reactive({
@@ -232,7 +247,9 @@ function drawNodes(now: number) {
     // Pulse: async per node via phase + speed
     const pulse = Math.sin(now * node.pulseSpeed + node.pulsePhase)
     const radiusMod = node.radius + (isHovered ? 4 : pulse * 2)
-    const baseAlpha = hasHover ? (isHovered ? 1 : 0.25) : 0.85 + pulse * 0.15
+    const baseAlpha = hasHover
+      ? (isHovered ? 1 : neighborIds.value.has(node.id) ? 0.9 : 0.25)
+      : 0.85 + pulse * 0.15
 
     if (isHovered || isSelected) {
       const gradient = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, radiusMod * 2.5)
@@ -337,6 +354,11 @@ function onMouseMove(e: MouseEvent) {
 
 function onClick(e: MouseEvent) {
   if (dragging) return
+  if (dragMoved) {
+    // Click fired by the mouseup that ended a real drag — not a click.
+    dragMoved = false
+    return
+  }
   const { x, y } = getWorldPos(e.clientX, e.clientY)
   const node = findNodeAt(x, y)
   if (node) {
@@ -352,9 +374,15 @@ useEventListener(canvas, 'mousedown', (e: MouseEvent) => {
   const node = findNodeAtClient(e)
   if (!node) return
   dragging = true
+  dragMoved = false
+  const startX = e.clientX
+  const startY = e.clientY
   postToWorker({ type: 'DRAG_START', nodeId: node.id })
 
   const onMove = (me: MouseEvent) => {
+    if (!dragMoved && Math.hypot(me.clientX - startX, me.clientY - startY) > 3) {
+      dragMoved = true
+    }
     const { x: mx, y: my } = getWorldPos(me.clientX, me.clientY)
     postToWorker({ type: 'DRAG', nodeId: node.id, x: mx, y: my })
   }
