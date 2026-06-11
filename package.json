@@ -24,6 +24,7 @@
     "@nuxtjs/tailwindcss": "^6.14.0",
     "@tailwindcss/typography": "^0.5.20",
     "@types/d3": "^7.4.3",
+    "@vitejs/plugin-vue": "^6.0.7",
     "@vue/test-utils": "^2.4.11",
     "autoprefixer": "^10.5.0",
     "happy-dom": "^20.10.2",
