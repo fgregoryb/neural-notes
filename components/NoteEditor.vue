@@ -76,7 +76,7 @@ import type { Note } from '~/types'
 
 const props = defineProps<{ note: Note | null }>()
 const emit = defineEmits<{
-  save: [changes: Partial<Note>]
+  save: [id: string, changes: Partial<Note>]
   delete: [id: string]
 }>()
 
@@ -107,10 +107,14 @@ let isLoading = false
 
 watch(() => props.note, (n) => {
   if (!n) {
+    flushPendingSave()
     loadedNoteId = null
     return
   }
   if (n.id === loadedNoteId) return
+  // Don't lose edits typed in the previous note: flush any pending debounced
+  // save (targeting the old note id) before loading the new note's values
+  flushPendingSave()
   loadedNoteId = n.id
   isLoading = true
   localTitle.value = n.title
@@ -130,13 +134,24 @@ watch([localTitle, localContent], () => {
 })
 
 onBeforeUnmount(() => {
-  if (saveTimer) clearTimeout(saveTimer)
+  flushPendingSave()
 })
 
+function flushPendingSave() {
+  if (!saveTimer) return
+  clearTimeout(saveTimer)
+  saveTimer = null
+  save()
+}
+
 function save() {
-  if (!props.note) return
+  if (!loadedNoteId) return
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
   saving.value = true
-  emit('save', {
+  emit('save', loadedNoteId, {
     title: localTitle.value,
     content: localContent.value,
     tags: localTags.value,
