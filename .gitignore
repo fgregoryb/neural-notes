@@ -1,0 +1,25 @@
+# Dependencies
+node_modules
+
+# Nuxt build outputs
+.nuxt
+.output
+dist
+
+# Env files
+.env
+.env.*
+!.env.example
+
+# Logs
+logs
+*.log
+
+# Misc
+.DS_Store
+
+# Local skill/tooling folders (separate git repos, not part of this project)
+/claude-mem/
+/obsidian-skills/
+/superpowers/
+/ui-ux-pro-max-skill/
