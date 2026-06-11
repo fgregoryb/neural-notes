@@ -38,9 +38,10 @@ alter table clusters enable row level security;
 create policy "notes: owner access" on notes
   for all using (auth.uid() = user_id);
 
-create policy "connections: owner access via note_a" on connections
+create policy "connections: owner access via both notes" on connections
   for all using (
     exists (select 1 from notes where id = note_a_id and user_id = auth.uid())
+    and exists (select 1 from notes where id = note_b_id and user_id = auth.uid())
   );
 
 create policy "clusters: owner access" on clusters
