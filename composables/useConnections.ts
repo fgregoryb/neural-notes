@@ -32,40 +32,58 @@ export function useConnections() {
     const result = await ai.analyzeNotes([...notes.notes.value] as Note[])
     if (!result) return
 
-    await persistAnalysis(result, auth.user.value.id)
+    try {
+      await persistAnalysis(result, auth.user.value.id)
+    } catch (e) {
+      useState<string | null>('ai-error', () => null).value = (e as Error).message
+      return
+    }
     await Promise.all([fetchConnections(), fetchClusters()])
     lastAnalyzedAt.value = new Date().toISOString()
   }
 
   async function persistAnalysis(result: AnalysisResult, userId: string) {
     const supabase = useSupabase()
-    // Delete old connections and clusters first
     const noteIds = notes.notes.value.map(n => n.id)
-    await supabase.from('connections').delete().in('note_a_id', noteIds)
-    await supabase.from('clusters').delete().eq('user_id', userId)
+    const knownIds = new Set(noteIds)
 
-    // Insert new connections
-    if (result.connections.length > 0) {
-      await supabase.from('connections').insert(
-        result.connections.map(c => ({
+    // The model can hallucinate or be prompt-injected into emitting foreign
+    // note ids — only persist references to notes this user actually owns
+    const validConnections = result.connections.filter(
+      c => knownIds.has(c.note_a_id) && knownIds.has(c.note_b_id)
+    )
+    const validClusters = result.clusters
+      .map(c => ({ ...c, note_ids: c.note_ids.filter(id => knownIds.has(id)) }))
+      .filter(c => c.note_ids.length > 0)
+
+    // Delete old connections and clusters first
+    const delConns = await supabase.from('connections').delete().in('note_a_id', noteIds)
+    if (delConns.error) throw new Error(delConns.error.message)
+    const delClusters = await supabase.from('clusters').delete().eq('user_id', userId)
+    if (delClusters.error) throw new Error(delClusters.error.message)
+
+    if (validConnections.length > 0) {
+      const { error } = await supabase.from('connections').insert(
+        validConnections.map(c => ({
           note_a_id: c.note_a_id,
           note_b_id: c.note_b_id,
           strength: c.strength,
           explanation: c.explanation,
         }))
       )
+      if (error) throw new Error(error.message)
     }
 
-    // Insert new clusters
-    if (result.clusters.length > 0) {
-      await supabase.from('clusters').insert(
-        result.clusters.map(c => ({
+    if (validClusters.length > 0) {
+      const { error } = await supabase.from('clusters').insert(
+        validClusters.map(c => ({
           user_id: userId,
           name: c.name,
           color: c.color,
           note_ids: c.note_ids,
         }))
       )
+      if (error) throw new Error(error.message)
     }
   }
 
