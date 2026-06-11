@@ -7,6 +7,7 @@
         <div class="text-white font-medium text-sm">🧠 Seu Cérebro Neural</div>
       </div>
       <div class="flex items-center gap-3 text-xs text-neural-500">
+        <span v-if="connections.error.value" class="text-red-400">Falha na análise: {{ connections.error.value }}</span>
         <span>{{ graphNodes.length }} notas</span>
         <span>{{ graphEdges.length }} conexões</span>
         <button

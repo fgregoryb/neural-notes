@@ -107,7 +107,12 @@ let isLoading = false
 
 watch(() => props.note, (n) => {
   if (!n) {
-    flushPendingSave()
+    // Note was deleted/deselected — discard any pending save rather than
+    // firing an update against a note that may no longer exist
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
     loadedNoteId = null
     return
   }

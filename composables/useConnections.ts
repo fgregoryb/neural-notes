@@ -91,6 +91,7 @@ export function useConnections() {
     connections: readonly(connections),
     clusters: readonly(clusters),
     analyzing: ai.analyzing,
+    error: ai.error,
     lastAnalyzedAt: readonly(lastAnalyzedAt),
     fetchConnections,
     fetchClusters,

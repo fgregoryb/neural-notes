@@ -1,12 +1,12 @@
 import { useSupabaseServer } from '../../lib/supabaseServer'
+import { requireUser } from '../utils/requireUser'
 import type { Note, Insight } from '../../types'
 
 export default defineEventHandler(async (event): Promise<Insight> => {
+  // Identity comes from the validated session token — never from the query
+  // string, since this route queries with the service role (bypasses RLS)
+  const userId = await requireUser(event)
   const supabase = useSupabaseServer()
-  const query = getQuery(event)
-  const userId = query['user_id'] as string
-
-  if (!userId) throw createError({ statusCode: 400, message: 'user_id required' })
 
   const notesRes = await supabase.from('notes').select('*').eq('user_id', userId)
   const notes = notesRes.data ?? []

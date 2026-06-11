@@ -55,7 +55,8 @@ const data = ref<Awaited<ReturnType<typeof fetchInsights>> | null>(null)
 const loading = ref(true)
 
 async function fetchInsights() {
-  return await $fetch('/api/insights', { query: { user_id: auth.user.value!.id } })
+  // Identity is derived server-side from the session token
+  return await $fetch('/api/insights', { headers: await useAuthHeaders() })
 }
 
 onMounted(async () => {

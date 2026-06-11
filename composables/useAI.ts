@@ -13,6 +13,7 @@ export function useAI() {
       const result = await $fetch('/api/analyze', {
         method: 'POST',
         body: { notes },
+        headers: await useAuthHeaders(),
       })
       return result
     } catch (e) {

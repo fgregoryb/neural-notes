@@ -58,7 +58,10 @@
           <span v-else>✦</span>
           {{ connections.analyzing.value ? 'Analisando...' : 'Descobrir Conexões' }}
         </button>
-        <p v-if="connections.lastAnalyzedAt.value" class="text-neural-600 text-xs text-center mt-1">
+        <p v-if="connections.error.value" class="text-red-400 text-xs text-center mt-1">
+          Falha na análise: {{ connections.error.value }}
+        </p>
+        <p v-else-if="connections.lastAnalyzedAt.value" class="text-neural-600 text-xs text-center mt-1">
           Última análise: {{ formatDate(connections.lastAnalyzedAt.value) }}
         </p>
       </div>
