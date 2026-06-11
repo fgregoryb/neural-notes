@@ -53,6 +53,10 @@ function initSimulation(rawNodes: GraphNode[], rawEdges: GraphEdge[], width: num
   lastWidth = width
   lastHeight = height
 
+  // With alphaDecay(0) the previous simulation's internal timer never
+  // self-terminates — stop it before replacing the reference
+  simulation?.stop()
+
   nodes = rawNodes.map(n => ({ ...n })) as SimNode[]
   const nodeMap = buildNodeMap(nodes)
   links = resolveLinks(rawEdges, nodeMap)
@@ -70,6 +74,10 @@ function initSimulation(rawNodes: GraphNode[], rawEdges: GraphEdge[], width: num
     .force('collide', forceCollide<SimNode>(d => d.radius + 8))
     .alphaTarget(0.05) // keep simulation "breathing" forever
     .alphaDecay(0) // never stops
+
+  // forceSimulation auto-starts an internal stepper; ticks are driven
+  // manually from startLoop, so disable it to avoid double-speed stepping
+  simulation.stop()
 
   startLoop()
 }
