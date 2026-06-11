@@ -72,8 +72,6 @@ const notesComposable = useNotes()
 const connections = useConnections()
 const openedNote = ref<Note | null>(null)
 
-const CLUSTER_COLORS = ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#ef4444']
-
 const clusters = computed(() => connections.clusters.value)
 
 // Casts: composables expose DeepReadonly arrays; components take mutable types
@@ -83,14 +81,15 @@ const connectionsForPanel = computed(() => connections.connections.value as Conn
 const graphNodes = computed((): GraphNode[] => {
   return allNotesForPanel.value.map((note) => {
     const cluster = clusters.value.find(cl => cl.note_ids.includes(note.id))
-    const colorIndex = cluster ? clusters.value.indexOf(cluster) % CLUSTER_COLORS.length : -1
     return {
       id: note.id,
       title: note.title || 'Sem título',
       content: note.content,
       tags: note.tags,
       cluster_id: cluster?.id ?? null,
-      color: cluster && colorIndex >= 0 ? (CLUSTER_COLORS[colorIndex] ?? '#6366f1') : '#4b5563',
+      // Use the cluster's stored color (assigned by the AI from the palette)
+      // so nodes always match the legend
+      color: cluster?.color ?? '#4b5563',
       x: Math.random() * 800,
       y: Math.random() * 600,
       vx: 0,
