@@ -1,81 +1,65 @@
 <template>
-  <div class="flex flex-col h-full">
-    <!-- Toolbar -->
-    <div class="flex items-center gap-2 px-4 py-2 border-b border-white/10">
-      <input
-        v-model="localTitle"
-        @blur="save"
-        placeholder="Título da nota..."
-        class="flex-1 bg-transparent text-white font-semibold text-lg placeholder-white/30 focus:outline-none"
-      />
-      <button
-        @click="save"
-        :disabled="saving"
-        class="text-xs text-neural-400 hover:text-white px-2 py-1 rounded transition-colors"
-      >
-        {{ saving ? 'Salvando...' : saved ? '✓ Salvo' : 'Salvar' }}
-      </button>
-      <button
-        v-if="note"
-        @click="$emit('delete', note.id)"
-        class="text-xs text-red-400/60 hover:text-red-400 px-2 py-1 rounded transition-colors"
-      >
-        Deletar
-      </button>
+  <div class="editor">
+    <!-- Meta header -->
+    <div class="meta-bar">
+      <div class="meta">{{ metaLine }}</div>
+      <div style="display: flex; gap: 8px;">
+        <button class="btn-ghost" @click="$emit('openInGraph', note?.id ?? '')">Open in graph</button>
+        <button class="btn-save" :disabled="saving" @click="save">{{ saving ? 'Saving…' : 'Save' }}</button>
+      </div>
     </div>
 
-    <!-- Context selector -->
-    <div class="flex gap-2 px-4 py-2 border-b border-white/5">
-      <button
-        v-for="ctx in contexts"
-        :key="ctx.value"
-        @click="localContext = ctx.value; save()"
-        :class="[
-          'text-xs px-2 py-1 rounded-full transition-colors',
-          localContext === ctx.value
-            ? 'bg-neural-600 text-white'
-            : 'text-neural-500 hover:text-white'
-        ]"
-      >
-        {{ ctx.label }}
-      </button>
-    </div>
+    <!-- Body -->
+    <div class="body-scroll">
+      <div class="body-wrap">
+        <input
+          v-model="localTitle"
+          @blur="save"
+          placeholder="Untitled thought"
+          class="title-input"
+        />
 
-    <!-- Editor area -->
-    <textarea
-      v-model="localContent"
-      @blur="save"
-      @keydown.ctrl.s.prevent="save"
-      @keydown.meta.s.prevent="save"
-      placeholder="Escreva seu pensamento... (suporta markdown)"
-      class="flex-1 bg-transparent text-white/90 font-serif text-base leading-[1.8] p-4 resize-none focus:outline-none placeholder-white/20"
-    />
+        <!-- Tags + AI suggestions -->
+        <div class="tag-row">
+          <button
+            v-for="tag in localTags"
+            :key="tag"
+            title="Remove tag"
+            class="tag"
+            @click="removeTag(tag)"
+          >#{{ tag }} ×</button>
+          <input
+            v-model="newTag"
+            @keydown.enter.prevent="addTag"
+            placeholder="#tag"
+            class="tag-input"
+          />
+          <template v-if="aiSuggestions.length">
+            <span style="font-size: 10.5px; color: var(--faint); margin-left: 4px;">AI suggests:</span>
+            <button
+              v-for="t in aiSuggestions"
+              :key="t"
+              class="tag-sugg"
+              @click="applySuggested(t)"
+            >+ {{ t }}</button>
+          </template>
+        </div>
 
-    <!-- Tags -->
-    <div class="px-4 py-2 border-t border-white/5 flex flex-wrap gap-2 items-center">
-      <span
-        v-for="tag in localTags"
-        :key="tag"
-        class="inline-flex items-center gap-1 text-xs bg-white/5 border border-white/10 rounded-full px-2 py-0.5 text-neural-300"
-      >
-        #{{ tag }}
-        <button @click="removeTag(tag)" class="text-white/30 hover:text-white/70">×</button>
-      </span>
-      <input
-        v-model="newTag"
-        @keydown.enter.prevent="addTag"
-        placeholder="#tag"
-        class="text-xs bg-transparent text-neural-400 placeholder-neural-600 focus:outline-none w-16"
-      />
-    </div>
+        <textarea
+          v-model="localContent"
+          @blur="save"
+          @keydown.ctrl.s.prevent="save"
+          @keydown.meta.s.prevent="save"
+          placeholder="Capture the thought…"
+          class="content-area"
+        />
 
-    <!-- AI-suggested tags -->
-    <div v-if="aiSuggestions.length" class="flex flex-wrap items-center gap-2 px-4 pb-2">
-      <span class="text-[11px] text-neural-500">A IA sugere:</span>
-      <button v-for="t in aiSuggestions" :key="t" @click="applySuggested(t)"
-        class="text-xs text-neural-300 border border-dashed border-neural-500/50 rounded-full px-2 py-0.5 hover:bg-white/5 transition-colors">
-        #{{ t }}
-      </button>
+        <div class="footer">
+          <span>auto-saved</span>
+          <span>·</span>
+          <button class="footer-link" @click="$emit('openInGraph', note?.id ?? '')">{{ connLabel }}</button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -87,14 +71,8 @@ const props = defineProps<{ note: Note | null }>()
 const emit = defineEmits<{
   save: [id: string, changes: Partial<Note>]
   delete: [id: string]
+  openInGraph: [id: string]
 }>()
-
-const contexts = [
-  { value: 'personal', label: '🏠 Pessoal' },
-  { value: 'work', label: '💼 Trabalho' },
-  { value: 'reading', label: '📚 Leitura' },
-  { value: 'other', label: '✨ Outro' },
-] as const
 
 const localTitle = ref('')
 const localContent = ref('')
@@ -114,29 +92,54 @@ const aiSuggestions = computed<string[]>(() => {
   return all.filter(t => !localTags.value.includes(t))
 })
 
-// Track which note id is currently loaded so the watch below only resets
-// local state when a *different* note arrives — not on every save round-trip
-// (the note object identity changes after each update, which would otherwise
-// clobber in-progress typing).
+const clusterName = computed(() => {
+  const id = props.note?.id
+  if (!id) return ''
+  return connections.clusters.value.find(c => c.note_ids.includes(id))?.name ?? ''
+})
+
+const sourceLabel = computed(() => {
+  const s = props.note?.source
+  return s === 'clip' ? 'web clip' : s ?? 'manual'
+})
+
+const metaLine = computed(() => {
+  if (!props.note) return ''
+  const parts = [] as string[]
+  if (clusterName.value) parts.push(clusterName.value)
+  parts.push(`created ${longDate(props.note.created_at)}`)
+  parts.push(sourceLabel.value)
+  return parts.join(' · ')
+})
+
+const connCount = computed(() => {
+  const id = props.note?.id
+  if (!id) return 0
+  return connections.connections.value.filter(c => c.note_a_id === id || c.note_b_id === id).length
+})
+
+const connLabel = computed(() =>
+  connCount.value === 0
+    ? 'No connections yet — view in graph'
+    : `${connCount.value} connection${connCount.value > 1 ? 's' : ''} — view in graph`,
+)
+
+function longDate(iso: string) {
+  return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(iso))
+}
+
+// Track which note id is currently loaded so the watch below only resets local
+// state when a *different* note arrives — not on every save round-trip.
 let loadedNoteId: string | null = null
-// Set while local refs are being populated programmatically from props, so
-// the autosave watch can skip scheduling a save for non-user edits.
 let isLoading = false
 
 watch(() => props.note, (n) => {
   if (!n) {
-    // Note was deleted/deselected — discard any pending save rather than
-    // firing an update against a note that may no longer exist
-    if (saveTimer) {
-      clearTimeout(saveTimer)
-      saveTimer = null
-    }
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
     loadedNoteId = null
     return
   }
   if (n.id === loadedNoteId) return
-  // Don't lose edits typed in the previous note: flush any pending debounced
-  // save (targeting the old note id) before loading the new note's values
   flushPendingSave()
   loadedNoteId = n.id
   isLoading = true
@@ -144,21 +147,17 @@ watch(() => props.note, (n) => {
   localContent.value = n.content
   localTags.value = [...n.tags]
   localContext.value = n.context
-  // The autosave watcher (pre-flush) runs before nextTick callbacks, so the
-  // flag is still set when it fires for these programmatic assignments.
   nextTick(() => { isLoading = false })
 }, { immediate: true })
 
 watch([localTitle, localContent], () => {
-  if (isLoading) return  // values were just loaded from props, not typed by the user
+  if (isLoading) return
   saved.value = false
   if (saveTimer) clearTimeout(saveTimer)
-  saveTimer = setTimeout(save, 1500)  // autosave after 1.5s of inactivity
+  saveTimer = setTimeout(save, 1500)
 })
 
-onBeforeUnmount(() => {
-  flushPendingSave()
-})
+onBeforeUnmount(() => { flushPendingSave() })
 
 function flushPendingSave() {
   if (!saveTimer) return
@@ -169,10 +168,7 @@ function flushPendingSave() {
 
 function save() {
   if (!loadedNoteId) return
-  if (saveTimer) {
-    clearTimeout(saveTimer)
-    saveTimer = null
-  }
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
   saving.value = true
   emit('save', loadedNoteId, {
     title: localTitle.value,
@@ -200,3 +196,117 @@ function applySuggested(tag: string) {
   save()
 }
 </script>
+
+<style scoped>
+.editor { display: flex; flex-direction: column; height: 100%; color: var(--text); }
+.meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--border);
+}
+.meta { font-size: 12px; color: var(--faint); }
+.btn-ghost {
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--border2);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+}
+.btn-save {
+  padding: 8px 16px;
+  border-radius: 9px;
+  border: none;
+  background: var(--accent-deep);
+  color: #fff;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+  font-family: inherit;
+}
+.btn-save:disabled { opacity: 0.6; }
+.body-scroll { flex: 1; overflow-y: auto; }
+.body-wrap { max-width: 720px; margin: 0 auto; padding: 36px 44px 60px; }
+.title-input {
+  font-size: 27px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  background: transparent;
+  border: none;
+  width: 100%;
+  color: var(--text);
+  padding: 0;
+  font-family: inherit;
+  outline: none;
+}
+.tag-row { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+.tag {
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--hov);
+  border: 1px solid var(--border2);
+  color: var(--accent);
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 550;
+}
+.tag-input {
+  font-size: 11px;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--accent);
+  width: 56px;
+  font-family: inherit;
+}
+.tag-sugg {
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: transparent;
+  border: 1px dashed var(--border2);
+  color: var(--muted);
+  cursor: pointer;
+  font-family: inherit;
+}
+.content-area {
+  font-family: 'Lora', serif;
+  font-size: 16px;
+  line-height: 1.8;
+  background: transparent;
+  border: none;
+  resize: none;
+  width: 100%;
+  min-height: 340px;
+  color: var(--text);
+  margin-top: 22px;
+  padding: 0;
+  outline: none;
+}
+.footer {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+.footer-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 11.5px;
+  font-family: inherit;
+  font-weight: 600;
+}
+</style>

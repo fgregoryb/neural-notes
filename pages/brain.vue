@@ -1,87 +1,72 @@
 <template>
-  <div class="relative h-screen">
+  <div class="brain-view">
     <!-- Graph (full bleed) -->
-    <div class="w-full h-full relative">
-      <ClientOnly>
-        <NeuralGraph
-          v-if="graphNodes.length > 0"
-          :nodes="graphNodes"
-          :edges="graphEdges"
-          :isolatedClusterId="isolatedClusterId"
-          :flashEdgeIds="flashEdgeIds"
-          :searchQuery="searchQuery"
-          @nodeClick="openNote"
-          @deselect="openedNote = null; isolatedClusterId = null"
-        />
-      </ClientOnly>
-      <DiscoverOverlay :visible="discovering" :note-count="graphNodes.length" />
-      <Transition name="fade">
-        <div v-if="toast" class="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 bg-neural-900/90 border border-amber-400/40 text-amber-300 text-sm px-4 py-2 rounded-full shadow-xl">
-          ✦ {{ toast }}
-        </div>
-      </Transition>
-      <div v-if="graphNodes.length === 0" class="flex items-center justify-center h-full text-neural-700">
-        <div class="text-center space-y-3">
-          <div class="text-6xl opacity-30">🕸️</div>
-          <p class="text-lg">Nenhuma nota encontrada.</p>
-          <NuxtLink to="/dashboard" class="inline-block text-neural-500 hover:text-white text-sm underline">
-            Criar notas no Dashboard
-          </NuxtLink>
-        </div>
-      </div>
+    <ClientOnly>
+      <NeuralGraph
+        v-if="graphNodes.length > 0"
+        :nodes="graphNodes"
+        :edges="graphEdges"
+        :isolatedClusterId="isolatedClusterId"
+        :flashEdgeIds="flashEdgeIds"
+        :searchQuery="searchQuery"
+        @nodeClick="openNote"
+        @deselect="openedNote = null; isolatedClusterId = null"
+      />
+    </ClientOnly>
 
-      <!-- Top-left: title + stats -->
-      <div class="absolute top-4 left-4 z-20 bg-neural-900/70 backdrop-blur border border-white/10 rounded-xl px-3 py-2">
-        <div class="text-white font-semibold text-sm flex items-center gap-2">
-          <NuxtLink to="/dashboard" class="text-neural-400 hover:text-white transition-colors">←</NuxtLink>
-          Seu Cérebro
-        </div>
-        <div class="text-neural-500 text-xs mt-0.5">
-          {{ graphNodes.length }} notas · {{ graphEdges.length }} conexões · {{ clusters.length }} temas<span v-if="connections.lastAnalyzedAt.value"> · última análise {{ formatDate(connections.lastAnalyzedAt.value) }}</span>
-        </div>
-      </div>
+    <DiscoverOverlay :visible="discovering" :note-count="graphNodes.length" />
 
-      <!-- Top-right: search + discover button -->
-      <div class="absolute top-4 right-4 z-20 flex items-center gap-2">
-        <input v-model="searchQuery" placeholder="Buscar no seu cérebro…"
-          class="bg-neural-900/70 backdrop-blur border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-neural-600 focus:outline-none focus:border-neural-500 w-48 transition-colors" />
-        <button @click="runDiscover()" :disabled="connections.analyzing.value"
-          class="flex items-center gap-2 bg-amber-500/90 hover:bg-amber-400 disabled:opacity-50 text-[#1a1206] text-xs font-semibold px-3 py-1.5 rounded-lg transition-all">
-          <span class="relative flex h-2 w-2">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#1a1206]/60"></span>
-            <span class="relative inline-flex rounded-full h-2 w-2 bg-[#1a1206]"></span>
-          </span>
-          {{ connections.analyzing.value ? 'Analisando…' : 'Descobrir Conexões' }}
-        </button>
-      </div>
-
-      <!-- Analysis error -->
-      <div v-if="connections.error.value" class="absolute top-16 right-4 z-20 text-red-400 text-xs bg-neural-900/80 px-2 py-1 rounded">Falha na análise: {{ connections.error.value }}</div>
-
-      <!-- Bottom-right: hints -->
-      <div class="absolute bottom-4 right-4 z-20 text-neural-600 text-[11px] text-right leading-relaxed pointer-events-none">
-        scroll: zoom · arraste: mover · arraste nós · 2 cliques: enquadrar
-      </div>
-
-      <!-- Legend (bottom-left) -->
-      <div
-        v-if="clusters.length"
-        class="absolute bottom-4 left-4 bg-neural-950/80 backdrop-blur border border-white/10 rounded-xl p-3 space-y-1.5"
-      >
-        <div class="text-xs text-neural-500 uppercase tracking-wider mb-2">Clusters</div>
-        <button
-          v-for="cl in clusters"
-          :key="cl.id"
-          class="flex items-center gap-2 w-full text-left rounded-lg px-1.5 py-1 transition-all"
-          :class="isolatedClusterId === cl.id ? 'ring-1 ring-white/30 bg-white/5' : 'hover:bg-white/5'"
-          @click="isolatedClusterId = isolatedClusterId === cl.id ? null : cl.id"
-        >
-          <div class="w-3 h-3 rounded-full flex-shrink-0" :style="{ background: cl.color }" />
-          <span class="text-xs text-neural-300 flex-1">{{ cl.name }}</span>
-          <span class="text-[10px] text-neural-500">{{ cl.note_ids.length }}</span>
-        </button>
+    <!-- Empty state -->
+    <div v-if="graphNodes.length === 0" class="empty">
+      <div style="text-align: center;">
+        <div style="font-size: 48px; opacity: 0.3;">🕸️</div>
+        <p style="font-size: 16px; margin: 12px 0 8px;">No notes yet.</p>
+        <NuxtLink to="/dashboard" style="color: var(--accent); font-size: 13px; text-decoration: underline;">Create notes in the editor</NuxtLink>
       </div>
     </div>
+
+    <!-- Top-left: title + stats -->
+    <div class="topleft">
+      <div style="font-size: 22px; font-weight: 650; letter-spacing: -0.02em;">Your Brain</div>
+      <div style="margin-top: 5px; font-size: 12.5px; color: var(--muted);">{{ statsLine }}</div>
+    </div>
+
+    <!-- Top-right: search + discover -->
+    <div class="topright">
+      <input v-model="searchQuery" placeholder="Search your brain…" class="search" />
+      <button class="discover" :disabled="connections.analyzing.value" @click="runDiscover()">
+        <span class="blink-dot" />
+        {{ connections.analyzing.value ? 'Analyzing…' : (connections.lastAnalyzedAt.value ? 'Re-analyze' : 'Discover Connections') }}
+      </button>
+    </div>
+
+    <div v-if="connections.error.value" class="err">Analysis failed: {{ connections.error.value }}</div>
+
+    <!-- Legend (bottom-left) -->
+    <div v-if="clusters.length" class="legend">
+      <button
+        v-for="cl in clusters"
+        :key="cl.id"
+        class="pill"
+        :style="{ borderColor: isolatedClusterId === cl.id ? cl.color : 'var(--border)' }"
+        @click="isolatedClusterId = isolatedClusterId === cl.id ? null : cl.id"
+      >
+        <span class="pill-dot" :style="{ background: cl.color, boxShadow: `0 0 7px ${cl.color}` }" />
+        <span style="font-weight: 560;" :style="{ color: isolatedClusterId === cl.id ? 'var(--text)' : 'var(--muted)' }">{{ cl.name }}</span>
+        <span style="color: var(--faint);">{{ cl.note_ids.length }}</span>
+      </button>
+    </div>
+
+    <!-- Bottom-right: hints -->
+    <div class="hints">scroll to zoom · drag to pan · drag nodes · double-click to reset</div>
+
+    <!-- Toast -->
+    <Transition name="fade">
+      <div v-if="toast" class="toast">
+        <span class="toast-dot" />
+        {{ toast }}
+      </div>
+    </Transition>
 
     <!-- Side panel -->
     <NoteSidePanel
@@ -113,9 +98,22 @@ let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 function pairKey(a: string, b: string) { return a < b ? `${a}|${b}` : `${b}|${a}` }
 
-function formatDate(iso: string) {
-  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso))
+function relativeTime(iso: string) {
+  const diff = Date.now() - new Date(iso).getTime()
+  const days = Math.floor(diff / 86_400_000)
+  if (days <= 0) {
+    const hours = Math.floor(diff / 3_600_000)
+    if (hours <= 0) return 'just now'
+    return `${hours} hour${hours > 1 ? 's' : ''} ago`
+  }
+  return `${days} day${days > 1 ? 's' : ''} ago`
 }
+
+const statsLine = computed(() => {
+  let s = `${graphNodes.value.length} notes · ${graphEdges.value.length} connections · ${clusters.value.length} themes`
+  if (connections.lastAnalyzedAt.value) s += ` · last analysis ${relativeTime(connections.lastAnalyzedAt.value)}`
+  return s
+})
 
 async function runDiscover() {
   if (connections.analyzing.value) return
@@ -134,15 +132,13 @@ async function runDiscover() {
   if (flashTimer) clearTimeout(flashTimer)
   flashTimer = setTimeout(() => { flashEdgeIds.value = [] }, 2500)
   const linkCount = newOnes.length - tensionCount
-  toast.value = `${linkCount} nova(s) conexão(ões) descoberta(s)` +
-    (tensionCount ? ` · ${tensionCount} tensão(ões) detectada(s)` : '')
+  toast.value = `${linkCount} new connection${linkCount === 1 ? '' : 's'} discovered` +
+    (tensionCount ? ` · ${tensionCount} tension${tensionCount === 1 ? '' : 's'} detected` : '')
   if (toastTimer) clearTimeout(toastTimer)
   toastTimer = setTimeout(() => { toast.value = null }, 4000)
 }
 
 const clusters = computed(() => connections.clusters.value)
-
-// Casts: composables expose DeepReadonly arrays; components take mutable types
 const allNotesForPanel = computed(() => notesComposable.notes.value as Note[])
 const connectionsForPanel = computed(() => connections.connections.value as Connection[])
 
@@ -151,12 +147,10 @@ const graphNodes = computed((): GraphNode[] => {
     const cluster = clusters.value.find(cl => cl.note_ids.includes(note.id))
     return {
       id: note.id,
-      title: note.title || 'Sem título',
+      title: note.title || 'Untitled thought',
       content: note.content,
       tags: note.tags,
       cluster_id: cluster?.id ?? null,
-      // Use the cluster's stored color (assigned by the AI from the palette)
-      // so nodes always match the legend
       color: cluster?.color ?? '#4b5563',
       x: Math.random() * 800,
       y: Math.random() * 600,
@@ -205,6 +199,73 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.brain-view { position: absolute; inset: 0; overflow: hidden; color: var(--text); }
+.empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--faint); }
+.topleft { position: absolute; top: 24px; left: 28px; pointer-events: none; z-index: 3; }
+.topright { position: absolute; top: 22px; right: 24px; display: flex; gap: 10px; align-items: center; z-index: 4; }
+.search {
+  width: 226px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  font-size: 13px;
+  color: var(--text);
+  font-family: inherit;
+  outline: none;
+}
+.discover {
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 650;
+  font-family: inherit;
+  background: var(--amber);
+  color: var(--amber-text);
+  box-shadow: 0 6px 20px rgba(245, 176, 76, 0.28);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.discover:disabled { opacity: 0.7; }
+.blink-dot { width: 6px; height: 6px; border-radius: 99px; background: currentColor; animation: nnBlink 2.2s ease-in-out infinite; }
+.err {
+  position: absolute; top: 66px; right: 24px; z-index: 4;
+  font-size: 11.5px; color: #fb7185;
+  background: var(--glass); border: 1px solid var(--border2); backdrop-filter: blur(10px);
+  padding: 5px 10px; border-radius: 8px;
+}
+.legend {
+  position: absolute; left: 24px; bottom: 20px;
+  display: flex; gap: 7px; flex-wrap: wrap; max-width: 58%; z-index: 3;
+}
+.pill {
+  display: flex; align-items: center; gap: 7px;
+  padding: 6px 11px; border-radius: 99px;
+  font-size: 11.5px; cursor: pointer; font-family: inherit;
+  backdrop-filter: blur(12px);
+  background: var(--glass2);
+  border: 1px solid var(--border);
+}
+.pill-dot { width: 8px; height: 8px; border-radius: 99px; }
+.hints {
+  position: absolute; right: 24px; bottom: 20px; z-index: 3;
+  font-size: 11px; color: var(--faint);
+  background: var(--glass2); backdrop-filter: blur(10px);
+  border: 1px solid var(--border); padding: 6px 12px; border-radius: 99px;
+  pointer-events: none;
+}
+.toast {
+  position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 9;
+  background: var(--glass); border: 1px solid var(--border2); backdrop-filter: blur(18px);
+  padding: 11px 18px; border-radius: 99px;
+  font-size: 13px; font-weight: 550; box-shadow: var(--shadow);
+  display: flex; gap: 9px; align-items: center; white-space: nowrap;
+}
+.toast-dot { width: 7px; height: 7px; border-radius: 99px; background: var(--amber); flex-shrink: 0; }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.25s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

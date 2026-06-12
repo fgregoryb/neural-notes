@@ -26,26 +26,24 @@ describe('NoteCard', () => {
     expect(wrapper.text()).toContain('Minha nota')
   })
 
-  it('falls back to "Sem título" when the title is empty', () => {
+  it('falls back to "Untitled thought" when the title is empty', () => {
     const wrapper = mount(NoteCard, {
       props: { note: makeNote({ title: '' }), selected: false },
     })
-    expect(wrapper.text()).toContain('Sem título')
+    expect(wrapper.text()).toContain('Untitled thought')
   })
 
-  it('renders at most 3 tags', () => {
+  it('renders the snippet but not tags (prototype card layout)', () => {
     const wrapper = mount(NoteCard, {
       props: {
-        note: makeNote({ tags: ['um', 'dois', 'tres', 'quatro', 'cinco'] }),
+        note: makeNote({ content: 'Um pensamento.', tags: ['um', 'dois'] }),
         selected: false,
       },
     })
     const text = wrapper.text()
-    expect(text).toContain('#um')
-    expect(text).toContain('#dois')
-    expect(text).toContain('#tres')
-    expect(text).not.toContain('#quatro')
-    expect(text).not.toContain('#cinco')
+    expect(text).toContain('Um pensamento.')
+    // the prototype note card shows dot + title + date + snippet only — no tags
+    expect(text).not.toContain('#um')
   })
 
   it('emits select with the note id on click', async () => {

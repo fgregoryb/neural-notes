@@ -1,83 +1,57 @@
 <template>
-  <Teleport to="body">
-    <Transition name="slide-in">
-      <div
-        v-if="note"
-        class="fixed inset-y-0 right-0 w-full max-w-md z-50 flex flex-col bg-neural-900/95 backdrop-blur-xl border-l border-white/10 shadow-2xl"
-      >
-        <div class="flex items-center justify-between p-4 border-b border-white/10">
-          <span class="text-xs text-neural-500 uppercase tracking-wider">Nota</span>
-          <button @click="$emit('close')" aria-label="Fechar" class="text-neural-500 hover:text-white p-1 rounded transition-colors">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-            </svg>
-          </button>
+  <Transition name="nn-slide">
+    <div v-if="note" class="panel">
+      <!-- Header -->
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 0;">
+        <div class="cluster-chip">
+          <span style="width: 8px; height: 8px; border-radius: 99px;" :style="{ background: clusterColor }" />
+          <span style="font-size: 11px; font-weight: 600; color: var(--muted);">{{ clusterName || 'Unclustered' }}</span>
+        </div>
+        <button class="close" aria-label="Close" @click="$emit('close')">×</button>
+      </div>
+
+      <!-- Body -->
+      <div style="overflow-y: auto; padding: 14px 20px 18px; flex: 1;">
+        <div style="font-size: 19px; font-weight: 650; letter-spacing: -0.015em; line-height: 1.3;">{{ note.title || 'Untitled thought' }}</div>
+        <div style="margin-top: 7px; font-size: 11.5px; color: var(--faint);">{{ metaLine }}</div>
+        <div style="margin-top: 13px; font-size: 14.5px; line-height: 1.75; color: var(--text); font-family: 'Lora', serif; white-space: pre-wrap;">{{ note.content }}</div>
+
+        <div v-if="note.tags.length" style="display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap;">
+          <span v-for="t in note.tags" :key="t" class="tag">#{{ t }}</span>
         </div>
 
-        <div class="flex-1 overflow-y-auto p-4 space-y-4">
-          <div>
-            <h2 class="text-white font-semibold text-xl">{{ note.title }}</h2>
-            <p class="text-neural-500 text-xs mt-1">{{ note.context }} · {{ note.source }}</p>
-          </div>
-          <div class="text-white/80 font-serif text-sm leading-relaxed whitespace-pre-wrap">{{ note.content }}</div>
+        <div class="conn-head">Connections · {{ relatedConnections.length }}</div>
 
-          <div v-if="note.tags.length" class="flex flex-wrap gap-2">
-            <span
-              v-for="tag in note.tags"
-              :key="tag"
-              class="text-xs bg-neural-800 text-neural-300 px-2 py-0.5 rounded-full"
-            >#{{ tag }}</span>
-          </div>
+        <div v-if="!relatedConnections.length" class="no-conns">
+          An orphan idea — no connections discovered yet. Expand the note or run an analysis.
+        </div>
 
-          <div v-if="relatedConnections.length" class="space-y-2">
-            <div class="text-xs text-neural-500 uppercase tracking-wider">Conexões</div>
-            <div
-              v-for="conn in relatedConnections"
-              :key="conn.connection.id"
-              class="bg-white/5 border border-white/10 rounded-lg p-3 space-y-1.5"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <button
-                  v-if="conn.otherNote"
-                  @click="$emit('openNote', conn.otherNote.id)"
-                  class="text-white text-sm font-medium text-left hover:text-neural-300 transition-colors"
-                >
-                  {{ conn.otherNote.title || 'Sem título' }}
-                </button>
-                <span
-                  v-if="conn.connection.kind === 'tension'"
-                  class="text-[10px] uppercase tracking-wide text-rose-400 border border-rose-400/40 rounded px-1.5 py-0.5 flex-shrink-0"
-                >tensão</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <div class="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden">
-                  <div
-                    class="h-full rounded-full"
-                    :class="conn.connection.kind === 'tension' ? 'bg-rose-400' : 'bg-neural-500'"
-                    :style="{ width: conn.connection.strength + '%' }"
-                  />
-                </div>
-                <span class="text-xs text-neural-500">{{ conn.connection.strength }}</span>
-              </div>
-              <p class="text-neural-400 text-xs font-serif leading-relaxed">{{ conn.connection.explanation }}</p>
+        <div v-for="conn in relatedConnections" :key="conn.connection.id" class="conn-row">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <button v-if="conn.otherNote" class="conn-title" @click="$emit('openNote', conn.otherNote.id)">
+              {{ conn.otherNote.title || 'Untitled thought' }}
+            </button>
+            <span v-if="conn.connection.kind === 'tension'" class="tension-badge">tension</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; margin-top: 7px;">
+            <div class="bar-track">
+              <div
+                style="height: 100%; border-radius: 4px;"
+                :style="{ width: conn.connection.strength + '%', background: conn.connection.kind === 'tension' ? '#fb7185' : clusterColor }"
+              />
             </div>
+            <span style="font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums;">{{ conn.connection.strength }}</span>
           </div>
-        </div>
-
-        <div class="p-4 border-t border-white/10">
-          <button
-            @click="$emit('openInEditor', note.id)"
-            class="w-full bg-neural-600 hover:bg-neural-500 text-white text-sm font-medium py-2 rounded-lg transition-colors"
-          >
-            Abrir no Editor
-          </button>
+          <div style="margin-top: 7px; font-size: 12px; color: var(--muted); line-height: 1.55;">{{ conn.connection.explanation }}</div>
         </div>
       </div>
-    </Transition>
-    <Transition name="fade">
-      <div v-if="note" class="fixed inset-0 z-40 bg-black/40" @click="$emit('close')" />
-    </Transition>
-  </Teleport>
+
+      <!-- Footer -->
+      <div style="padding: 12px 18px; border-top: 1px solid var(--border);">
+        <button class="open-editor" @click="$emit('openInEditor', note.id)">Open in editor</button>
+      </div>
+    </div>
+  </Transition>
 </template>
 
 <script setup lang="ts">
@@ -91,9 +65,24 @@ const props = defineProps<{
 
 defineEmits<{ close: []; openInEditor: [id: string]; openNote: [id: string] }>()
 
+const conns = useConnections()
+
+const cluster = computed(() => {
+  const id = props.note?.id
+  if (!id) return null
+  return conns.clusters.value.find(c => c.note_ids.includes(id)) ?? null
+})
+const clusterName = computed(() => cluster.value?.name ?? '')
+const clusterColor = computed(() => cluster.value?.color ?? 'var(--accent)')
+
+const metaLine = computed(() => {
+  const n = props.note
+  if (!n) return ''
+  const src = n.source === 'clip' ? 'web clip' : n.source
+  return `created ${new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(n.created_at))} · ${src}`
+})
+
 const relatedConnections = computed(() => {
-  // Capture in a local const so the narrowing survives into the callbacks
-  // below (TS strict-safe alternative to repeated non-null assertions).
   const note = props.note
   if (!note) return []
   return props.connections
@@ -106,9 +95,103 @@ const relatedConnections = computed(() => {
 </script>
 
 <style scoped>
-.slide-in-enter-active { transition: transform 0.3s cubic-bezier(0.16,1,0.3,1); }
-.slide-in-leave-active { transition: transform 0.2s ease-in; }
-.slide-in-enter-from, .slide-in-leave-to { transform: translateX(100%); }
-.fade-enter-active, .fade-leave-active { transition: opacity 0.2s; }
-.fade-enter-from, .fade-leave-to { opacity: 0; }
+.panel {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  width: 396px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  background: var(--glass);
+  border: 1px solid var(--border2);
+  backdrop-filter: blur(24px);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  color: var(--text);
+}
+.cluster-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px;
+  border-radius: 99px;
+  background: var(--hov);
+  border: 1px solid var(--border);
+}
+.close {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  font-family: inherit;
+}
+.tag { font-size: 11px; padding: 3px 9px; border-radius: 99px; background: var(--hov); border: 1px solid var(--border); color: var(--muted); }
+.conn-head {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-weight: 700;
+  color: var(--faint);
+}
+.no-conns {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--hov);
+  border: 1px dashed var(--border2);
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.conn-row { padding: 13px 0; border-bottom: 1px solid var(--border); }
+.conn-title {
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  text-align: left;
+  line-height: 1.35;
+}
+.tension-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(244, 63, 94, 0.14);
+  color: #fb7185;
+  flex-shrink: 0;
+}
+.bar-track { flex: 1; height: 4px; border-radius: 4px; background: var(--heat0); overflow: hidden; }
+.open-editor {
+  width: 100%;
+  padding: 9px 0;
+  border-radius: 10px;
+  border: 1px solid var(--border2);
+  background: var(--hov);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+}
+.nn-slide-enter-active { animation: nnSlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+.nn-slide-leave-active { transition: opacity 0.2s, transform 0.2s; }
+.nn-slide-leave-to { opacity: 0; transform: translateX(44px); }
 </style>

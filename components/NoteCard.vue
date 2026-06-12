@@ -1,28 +1,11 @@
 <template>
-  <button
-    @click="$emit('select', note.id)"
-    :class="[
-      'w-full text-left p-3 rounded-xl border transition-all duration-150',
-      selected
-        ? 'bg-neural-600/20 border-neural-500/50'
-        : 'bg-white/5 border-white/5 hover:bg-white/5 hover:border-white/10',
-    ]"
-  >
-    <div class="flex items-center gap-2">
-      <span class="w-2 h-2 rounded-full flex-shrink-0" :style="{ background: dotColor }" />
-      <div class="font-medium text-white text-sm truncate">{{ note.title || 'Sem título' }}</div>
+  <button class="note-card" :class="{ selected }" @click="$emit('select', note.id)">
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <span class="dot" :style="{ background: dotColor }" />
+      <span class="title">{{ note.title || 'Untitled thought' }}</span>
+      <span class="date">{{ shortDate(note.updated_at) }}</span>
     </div>
-    <div class="text-neural-400 text-xs mt-0.5 line-clamp-2 leading-relaxed">{{ note.content }}</div>
-    <div class="flex items-center gap-2 mt-2">
-      <span class="text-neural-600 text-xs">{{ formatDate(note.updated_at) }}</span>
-      <div class="flex gap-1 flex-wrap">
-        <span
-          v-for="tag in note.tags.slice(0, 3)"
-          :key="tag"
-          class="text-xs text-neural-500"
-        >#{{ tag }}</span>
-      </div>
-    </div>
+    <div class="snippet">{{ note.content }}</div>
   </button>
 </template>
 
@@ -39,7 +22,47 @@ const dotColor = computed(() => {
   return cl?.color ?? '#4b5563'
 })
 
-function formatDate(iso: string) {
-  return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(new Date(iso))
+function shortDate(iso: string) {
+  return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(iso))
 }
 </script>
+
+<style scoped>
+.note-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 11px;
+  cursor: pointer;
+  font-family: inherit;
+  margin-top: 4px;
+  background: transparent;
+  border: 1px solid transparent;
+  transition: background 0.15s, border-color 0.15s;
+}
+.note-card:hover { background: var(--hov); }
+.note-card.selected { background: var(--hov); border-color: var(--border2); }
+.dot { width: 7px; height: 7px; border-radius: 99px; flex-shrink: 0; }
+.title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.date { font-size: 10.5px; color: var(--faint); flex-shrink: 0; }
+.snippet {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.5;
+  font-family: 'Lora', serif;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+</style>
