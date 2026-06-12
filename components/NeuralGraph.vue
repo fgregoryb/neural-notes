@@ -24,9 +24,10 @@
 </template>
 
 <script setup lang="ts">
-import { zoom as d3zoom, zoomIdentity, type ZoomTransform, type D3ZoomEvent } from 'd3-zoom'
+import { zoom as d3zoom, zoomIdentity, type ZoomTransform, type ZoomBehavior, type D3ZoomEvent } from 'd3-zoom'
 import { quadtree as d3quadtree } from 'd3-quadtree'
 import { select } from 'd3-selection'
+import 'd3-transition'
 import { pointToSegmentDist } from '~/lib/geometry'
 import { glowSprite } from '~/lib/graphSprites'
 import type { GraphNode, GraphEdge, WorkerInMessage, WorkerOutMessage } from '~/types'
@@ -45,6 +46,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   nodeClick: [nodeId: string]
+  deselect: []
 }>()
 
 // --- DOM refs ---
@@ -55,6 +57,7 @@ let ctx: CanvasRenderingContext2D | null = null
 // --- State (positions map is non-reactive for perf — read every frame) ---
 const positions = new Map<string, { x: number; y: number }>()
 let transform: ZoomTransform = zoomIdentity
+let zoomBehavior: ZoomBehavior<HTMLCanvasElement, unknown> | null = null
 const hoveredNodeId = ref<string | null>(null)
 const hoveredEdgeId = ref<string | null>(null)
 const selectedNodeId = ref<string | null>(null)
@@ -194,7 +197,7 @@ function initWorker() {
 }
 
 function initZoom() {
-  const zoomBehavior = d3zoom<HTMLCanvasElement, unknown>()
+  zoomBehavior = d3zoom<HTMLCanvasElement, unknown>()
     .scaleExtent([0.1, 4])
     .filter((event: Event) => {
       if (dragging) return false
@@ -205,6 +208,11 @@ function initZoom() {
       transform = event.transform
     })
   select<HTMLCanvasElement, unknown>(canvas.value!).call(zoomBehavior)
+}
+
+function animateTo(t: ZoomTransform) {
+  if (!zoomBehavior || !canvas.value) return
+  select<HTMLCanvasElement, unknown>(canvas.value).transition().duration(450).call(zoomBehavior.transform, t)
 }
 
 // helper used by zoom filter: is the mousedown on a node?
@@ -497,10 +505,35 @@ function onClick(e: MouseEvent) {
   if (node) {
     selectedNodeId.value = node.id
     emit('nodeClick', node.id)
+    // Pan-to-center the clicked node
+    const p = positions.get(node.id)
+    if (p && container.value) {
+      const w = container.value.offsetWidth
+      const h = container.value.offsetHeight
+      const k = transform.k
+      animateTo(zoomIdentity.translate(w / 2 - p.x * k, h / 2 - p.y * k).scale(k))
+    }
   } else {
     selectedNodeId.value = null
+    emit('deselect')
   }
 }
+
+function onDblClick() {
+  const pts = props.nodes.map(n => positions.get(n.id)).filter((p): p is { x: number; y: number } => !!p)
+  if (!pts.length) return
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y)
+  const minX = Math.min(...xs), maxX = Math.max(...xs)
+  const minY = Math.min(...ys), maxY = Math.max(...ys)
+  const w = container.value!.offsetWidth, h = container.value!.offsetHeight
+  const pad = 80
+  const k = Math.min(4, Math.max(0.1, Math.min((w - pad) / (maxX - minX || 1), (h - pad) / (maxY - minY || 1))))
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2
+  animateTo(zoomIdentity.translate(w / 2 - cx * k, h / 2 - cy * k).scale(k))
+}
+
+// --- Double-click: fit all nodes into view ---
+useEventListener(canvas, 'dblclick', onDblClick)
 
 // --- Node drag (delegated to worker via fx/fy) ---
 useEventListener(canvas, 'mousedown', (e: MouseEvent) => {

@@ -27,7 +27,9 @@
           v-if="graphNodes.length > 0"
           :nodes="graphNodes"
           :edges="graphEdges"
+          :isolatedClusterId="isolatedClusterId"
           @nodeClick="openNote"
+          @deselect="openedNote = null; isolatedClusterId = null"
         />
       </ClientOnly>
       <div v-if="graphNodes.length === 0" class="flex items-center justify-center h-full text-neural-700">
@@ -46,10 +48,17 @@
         class="absolute bottom-4 left-4 bg-neural-950/80 backdrop-blur border border-white/10 rounded-xl p-3 space-y-1.5"
       >
         <div class="text-xs text-neural-500 uppercase tracking-wider mb-2">Clusters</div>
-        <div v-for="cl in clusters" :key="cl.id" class="flex items-center gap-2">
+        <button
+          v-for="cl in clusters"
+          :key="cl.id"
+          class="flex items-center gap-2 w-full text-left rounded-lg px-1.5 py-1 transition-all"
+          :class="isolatedClusterId === cl.id ? 'ring-1 ring-white/30 bg-white/5' : 'hover:bg-white/5'"
+          @click="isolatedClusterId = isolatedClusterId === cl.id ? null : cl.id"
+        >
           <div class="w-3 h-3 rounded-full flex-shrink-0" :style="{ background: cl.color }" />
-          <span class="text-xs text-neural-300">{{ cl.name }}</span>
-        </div>
+          <span class="text-xs text-neural-300 flex-1">{{ cl.name }}</span>
+          <span class="text-[10px] text-neural-500">{{ cl.note_ids.length }}</span>
+        </button>
       </div>
     </div>
 
@@ -60,6 +69,7 @@
       :connections="connectionsForPanel"
       @close="openedNote = null"
       @openInEditor="goToEditor"
+      @openNote="openNote"
     />
   </div>
 </template>
@@ -72,6 +82,7 @@ definePageMeta({ middleware: 'auth' })
 const notesComposable = useNotes()
 const connections = useConnections()
 const openedNote = ref<Note | null>(null)
+const isolatedClusterId = ref<string | null>(null)
 
 const clusters = computed(() => connections.clusters.value)
 
@@ -111,6 +122,7 @@ const graphEdges = computed((): GraphEdge[] => {
     target: conn.note_b_id,
     strength: conn.strength,
     explanation: conn.explanation,
+    kind: conn.kind,
     particleOffset: Math.random(),
     particleSpeed: 0.003 + Math.random() * 0.005,
   }))
