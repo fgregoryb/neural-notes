@@ -38,6 +38,15 @@
         />
         <div v-if="!filteredNotes.length && !notesComposable.loading.value" class="text-center py-8 text-neural-600 text-sm">
           {{ searchQuery ? 'Nenhuma nota encontrada' : 'Nenhuma nota ainda. Crie a primeira!' }}
+          <div v-if="!searchQuery && !notesComposable.notes.value.length">
+            <button
+              @click="seed.loadDemo()"
+              :disabled="seed.loading.value"
+              class="mt-3 text-xs text-accent hover:underline disabled:opacity-50"
+            >
+              {{ seed.loading.value ? 'Carregando…' : 'Carregar notas de exemplo' }}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -104,6 +113,7 @@ definePageMeta({ middleware: 'auth' })
 
 const notesComposable = useNotes()
 const connections = useConnections()
+const seed = useSeed()
 const route = useRoute()
 
 const selectedNoteId = ref<string | null>(null)

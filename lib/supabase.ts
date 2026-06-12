@@ -12,7 +12,9 @@ export type Database = {
     Tables: {
       notes: {
         Row: Mapped<Note>
-        Insert: Mapped<Omit<Note, 'id' | 'created_at' | 'updated_at'>>
+        // created_at is normally DB-defaulted, but the seed pipeline backdates
+        // it to spread notes over time, so it is accepted as an optional insert
+        Insert: Mapped<Omit<Note, 'id' | 'created_at' | 'updated_at'>> & { created_at?: string }
         Update: Partial<Mapped<Omit<Note, 'id' | 'user_id'>>>
         Relationships: []
       }
