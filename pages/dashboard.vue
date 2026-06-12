@@ -81,37 +81,18 @@
       </div>
     </aside>
 
-    <!-- Main: tabs (editor / insights) -->
+    <!-- Main: editor -->
     <main class="flex-1 overflow-hidden flex flex-col">
-      <!-- Tab bar -->
-      <div class="flex border-b border-white/5">
-        <button
-          v-for="tab in (['editor', 'insights'] as const)"
-          :key="tab"
-          @click="activeTab = tab"
-          :class="[
-            'px-4 py-3 text-sm transition-colors',
-            activeTab === tab ? 'text-white border-b-2 border-neural-500' : 'text-neural-500 hover:text-white',
-          ]"
-        >
-          {{ tab === 'editor' ? '✍️ Editor' : '📊 Insights' }}
-        </button>
-      </div>
-
-      <!-- Tab content -->
       <div class="flex-1 overflow-hidden">
-        <template v-if="activeTab === 'editor'">
-          <div v-if="selectedNote" class="h-full">
-            <NoteEditor :note="selectedNote" @save="handleSave" @delete="handleDelete" />
+        <div v-if="selectedNote" class="h-full">
+          <NoteEditor :note="selectedNote" @save="handleSave" @delete="handleDelete" />
+        </div>
+        <div v-else class="h-full flex items-center justify-center text-neural-700">
+          <div class="text-center">
+            <div class="text-6xl mb-4 opacity-30">✍️</div>
+            <p class="text-lg">Selecione ou crie uma nota</p>
           </div>
-          <div v-else class="h-full flex items-center justify-center text-neural-700">
-            <div class="text-center">
-              <div class="text-6xl mb-4 opacity-30">✍️</div>
-              <p class="text-lg">Selecione ou crie uma nota</p>
-            </div>
-          </div>
-        </template>
-        <InsightsDashboard v-else-if="activeTab === 'insights'" />
+        </div>
       </div>
     </main>
   </div>
@@ -129,7 +110,6 @@ const route = useRoute()
 
 const selectedNoteId = ref<string | null>(null)
 const searchQuery = ref('')
-const activeTab = ref<'editor' | 'insights'>('editor')
 const activeCluster = ref<string | null>(null)
 
 const selectedNote = computed(() =>
@@ -163,7 +143,6 @@ onMounted(async () => {
 
 function selectNote(id: string) {
   selectedNoteId.value = id
-  activeTab.value = 'editor'
 }
 
 async function createNew() {

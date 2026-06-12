@@ -49,3 +49,17 @@ Rules:
 - Set "kind" to "tension" only when two notes genuinely contradict each other; otherwise "link"
 - For "suggested_tags", suggest 1-3 short lowercase tags per note based on its content, in the notes' language`
 }
+
+export function buildWeeklyReportPrompt(input: {
+  clusterCounts: Array<{ name: string; count: number }>
+  recentTitles: string[]
+  tensionCount: number
+}): string {
+  return `Você é um observador atento do pensamento de uma pessoa. Com base nos dados abaixo, escreva UM parágrafo curto (3-4 frases) em português do Brasil, em tom reflexivo e pessoal, começando com "Esta semana você...". Comente os temas mais ativos e, se houver, as tensões. Não use markdown, não use listas.
+
+Temas (cluster: nº de notas): ${input.clusterCounts.map(c => `${c.name}: ${c.count}`).join(', ')}
+Notas recentes: ${input.recentTitles.slice(0, 8).map(t => `"${t}"`).join(', ')}
+Tensões abertas: ${input.tensionCount}
+
+Responda só com o parágrafo, nada mais.`
+}
