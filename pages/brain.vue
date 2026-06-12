@@ -11,7 +11,7 @@
         <span>{{ graphNodes.length }} notas</span>
         <span>{{ graphEdges.length }} conexões</span>
         <button
-          @click="connections.runAnalysis()"
+          @click="runDiscover()"
           :disabled="connections.analyzing.value"
           class="bg-neural-600/30 hover:bg-neural-600/60 border border-neural-600/30 text-neural-300 hover:text-white px-3 py-1 rounded-lg transition-all"
         >
@@ -28,10 +28,17 @@
           :nodes="graphNodes"
           :edges="graphEdges"
           :isolatedClusterId="isolatedClusterId"
+          :flashEdgeIds="flashEdgeIds"
           @nodeClick="openNote"
           @deselect="openedNote = null; isolatedClusterId = null"
         />
       </ClientOnly>
+      <DiscoverOverlay :visible="discovering" :note-count="graphNodes.length" />
+      <Transition name="fade">
+        <div v-if="toast" class="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 bg-neural-900/90 border border-amber-400/40 text-amber-300 text-sm px-4 py-2 rounded-full shadow-xl">
+          ✦ {{ toast }}
+        </div>
+      </Transition>
       <div v-if="graphNodes.length === 0" class="flex items-center justify-center h-full text-neural-700">
         <div class="text-center space-y-3">
           <div class="text-6xl opacity-30">🕸️</div>
@@ -83,6 +90,36 @@ const notesComposable = useNotes()
 const connections = useConnections()
 const openedNote = ref<Note | null>(null)
 const isolatedClusterId = ref<string | null>(null)
+const discovering = ref(false)
+const flashEdgeIds = ref<string[]>([])
+const toast = ref<string | null>(null)
+let flashTimer: ReturnType<typeof setTimeout> | null = null
+let toastTimer: ReturnType<typeof setTimeout> | null = null
+
+function pairKey(a: string, b: string) { return a < b ? `${a}|${b}` : `${b}|${a}` }
+
+async function runDiscover() {
+  if (connections.analyzing.value) return
+  const before = new Set(connections.connections.value.map(c => pairKey(c.note_a_id, c.note_b_id)))
+  discovering.value = true
+  try {
+    await connections.runAnalysis()
+  } finally {
+    discovering.value = false
+  }
+  if (connections.error.value) return
+  const after = connections.connections.value
+  const newOnes = after.filter(c => !before.has(pairKey(c.note_a_id, c.note_b_id)))
+  const tensionCount = newOnes.filter(c => c.kind === 'tension').length
+  flashEdgeIds.value = newOnes.map(c => c.id)
+  if (flashTimer) clearTimeout(flashTimer)
+  flashTimer = setTimeout(() => { flashEdgeIds.value = [] }, 2500)
+  const linkCount = newOnes.length - tensionCount
+  toast.value = `${linkCount} nova(s) conexão(ões) descoberta(s)` +
+    (tensionCount ? ` · ${tensionCount} tensão(ões) detectada(s)` : '')
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { toast.value = null }, 4000)
+}
 
 const clusters = computed(() => connections.clusters.value)
 
@@ -141,4 +178,14 @@ function openNote(nodeId: string) {
 function goToEditor(noteId: string) {
   navigateTo(`/dashboard?note=${noteId}`)
 }
+
+onUnmounted(() => {
+  if (flashTimer) clearTimeout(flashTimer)
+  if (toastTimer) clearTimeout(toastTimer)
+})
 </script>
+
+<style scoped>
+.fade-enter-active, .fade-leave-active { transition: opacity 0.25s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+</style>
