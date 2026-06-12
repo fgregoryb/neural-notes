@@ -13,8 +13,10 @@
           <div class="font-semibold text-white">{{ tooltip.title }}</div>
           <div class="text-neural-400 text-xs line-clamp-2">{{ tooltip.snippet }}</div>
         </div>
-        <div v-else class="text-neural-300 text-xs leading-relaxed">
-          {{ tooltip.explanation }}
+        <div v-else class="space-y-1.5">
+          <span v-if="tooltip.isTension" class="inline-block text-[10px] uppercase tracking-wide text-rose-400 border border-rose-400/40 rounded px-1.5 py-0.5">tensão</span>
+          <div class="text-neural-300 text-xs leading-relaxed">{{ tooltip.explanation }}</div>
+          <div class="text-neural-500 text-[11px]">força {{ tooltip.strength }}</div>
         </div>
       </div>
     </Transition>
@@ -26,12 +28,20 @@ import { zoom as d3zoom, zoomIdentity, type ZoomTransform, type D3ZoomEvent } fr
 import { quadtree as d3quadtree } from 'd3-quadtree'
 import { select } from 'd3-selection'
 import { pointToSegmentDist } from '~/lib/geometry'
+import { glowSprite } from '~/lib/graphSprites'
 import type { GraphNode, GraphEdge, WorkerInMessage, WorkerOutMessage } from '~/types'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   nodes: GraphNode[]
   edges: GraphEdge[]
-}>()
+  searchQuery?: string
+  isolatedClusterId?: string | null
+  flashEdgeIds?: string[]
+}>(), {
+  searchQuery: '',
+  isolatedClusterId: null,
+  flashEdgeIds: () => [],
+})
 
 const emit = defineEmits<{
   nodeClick: [nodeId: string]
@@ -59,6 +69,9 @@ let dragMoved = false
 // --- Particle progress per edge (non-reactive) ---
 const particleOffsets = new Map<string, number>()
 
+// Background dust (parallax). Initialized once on mount.
+let dust: Array<{ x: number; y: number; r: number; phase: number }> = []
+
 // Direct neighbors of the hovered node — they stay bright while the rest dim.
 const neighborIds = computed<Set<string>>(() => {
   const ids = new Set<string>()
@@ -71,6 +84,24 @@ const neighborIds = computed<Set<string>>(() => {
   return ids
 })
 
+// Nodes matching the active search query (empty when no query).
+const searchMatchIds = computed<Set<string>>(() => {
+  const q = props.searchQuery.trim().toLowerCase()
+  const ids = new Set<string>()
+  if (!q) return ids
+  for (const n of props.nodes) {
+    if (n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q)) ids.add(n.id)
+  }
+  return ids
+})
+
+// Cluster lookup by node id, rebuilt when nodes change. Used for isolation dimming.
+const nodeClusterById = computed<Map<string, string | null>>(() => {
+  const m = new Map<string, string | null>()
+  for (const n of props.nodes) m.set(n.id, n.cluster_id)
+  return m
+})
+
 // --- Tooltip ---
 const tooltip = reactive({
   visible: false,
@@ -80,6 +111,8 @@ const tooltip = reactive({
   title: '',
   snippet: '',
   explanation: '',
+  strength: 0,
+  isTension: false,
 })
 
 // Reactive proxies cannot be structured-cloned by postMessage; toRaw only
@@ -97,6 +130,14 @@ onMounted(() => {
   const c = canvas.value!
   ctx = c.getContext('2d')!
   resize()
+  const cw = container.value!.offsetWidth
+  const ch = container.value!.offsetHeight
+  dust = Array.from({ length: 85 }, () => ({
+    x: Math.random() * cw,
+    y: Math.random() * ch,
+    r: Math.random() * 1.4 + 0.3,
+    phase: Math.random() * Math.PI * 2,
+  }))
   window.addEventListener('resize', resize)
   initWorker()
   initZoom()
@@ -189,10 +230,32 @@ function draw() {
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, w, h)
+
+  // --- Screen-space layers (drawn before pan/zoom) ---
+  // Vignette
+  const vg = ctx.createRadialGradient(w / 2, h / 2, h * 0.2, w / 2, h / 2, h * 0.85)
+  vg.addColorStop(0, 'rgba(0,0,0,0)')
+  vg.addColorStop(1, 'rgba(0,0,0,0.35)')
+  ctx.fillStyle = vg
+  ctx.fillRect(0, 0, w, h)
+
+  // Dust (parallax + twinkle)
+  ctx.fillStyle = '#aab4ff'
+  for (const d of dust) {
+    const dx = (d.x + transform.x * 0.45) % w
+    const dy = (d.y + transform.y * 0.45) % h
+    ctx.globalAlpha = 0.10 + 0.12 * Math.sin(now * 1.5 + d.phase)
+    ctx.beginPath()
+    ctx.arc((dx + w) % w, (dy + h) % h, d.r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
+
+  // --- World-space layers (drawn after pan/zoom) ---
   ctx.translate(transform.x, transform.y)
   ctx.scale(transform.k, transform.k)
 
-  drawEdges()
+  drawEdges(now)
   drawNodes(now)
 }
 
@@ -200,44 +263,94 @@ function getPos(id: string): { x: number; y: number } {
   return positions.get(id) ?? { x: 0, y: 0 }
 }
 
-function drawEdges() {
+function drawEdges(now: number) {
   if (!ctx) return
+  const c = ctx
+  const isolated = props.isolatedClusterId
+  const clusterOf = nodeClusterById.value
+  const flashSet = props.flashEdgeIds
+
+  // Sine-offset polyline for the "electric current" look on strong, zoomed-in links.
+  function strokeCurrent(ax: number, ay: number, bx: number, by: number) {
+    const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1
+    const nx = -dy / len, ny = dx / len   // perpendicular
+    const segs = Math.max(6, Math.floor(len / 14))
+    c.beginPath()
+    c.moveTo(ax, ay)
+    for (let i = 1; i <= segs; i++) {
+      const t = i / segs
+      const wob = Math.sin(t * Math.PI * 3 + now * 4) * 2 * Math.sin(t * Math.PI) // 0 at both ends
+      c.lineTo(ax + dx * t + nx * wob, ay + dy * t + ny * wob)
+    }
+    c.stroke()
+  }
+
   for (const edge of props.edges) {
     const src = getPos(edge.source)
     const tgt = getPos(edge.target)
 
     const isHovered = hoveredEdgeId.value === edge.id
-    const alpha = hoveredNodeId.value
+    let alpha = hoveredNodeId.value
       ? (edge.source === hoveredNodeId.value || edge.target === hoveredNodeId.value ? 0.8 : 0.08)
       : (isHovered ? 1 : 0.35)
 
-    ctx.globalAlpha = alpha
-    ctx.strokeStyle = '#6366f1'
-    ctx.lineWidth = 1 + (edge.strength / 100) * 3
-    ctx.beginPath()
-    ctx.moveTo(src.x, src.y)
-    ctx.lineTo(tgt.x, tgt.y)
-    ctx.stroke()
+    // Isolation dimming: only edges fully inside the isolated cluster stay bright.
+    if (isolated) {
+      const inCluster = clusterOf.get(edge.source) === isolated && clusterOf.get(edge.target) === isolated
+      if (!inCluster) alpha *= 0.12
+    }
 
-    // Flowing particle along the edge
-    const prev = particleOffsets.get(edge.id) ?? 0
-    const offset = (prev + edge.particleSpeed) % 1
-    particleOffsets.set(edge.id, offset)
-    const px = src.x + (tgt.x - src.x) * offset
-    const py = src.y + (tgt.y - src.y) * offset
-    // fade in/out at the ends of the journey
-    const fade = Math.sin(offset * Math.PI)
-    ctx.globalAlpha = alpha * fade
-    ctx.fillStyle = '#fbbf24'
-    ctx.beginPath()
-    ctx.arc(px, py, 2.5, 0, Math.PI * 2)
-    ctx.fill()
+    const isTension = edge.kind === 'tension'
+    const isFlash = flashSet.includes(edge.id)
+
+    c.globalAlpha = alpha
+    if (isFlash) {
+      c.strokeStyle = '#f5b04c'
+      c.globalAlpha = Math.max(alpha, 0.9)
+      c.setLineDash(isTension ? [4, 4] : [])
+    } else if (isTension) {
+      c.strokeStyle = '#fb7185'
+      c.setLineDash([4, 4])
+    } else {
+      c.strokeStyle = '#6366f1'
+      c.setLineDash([])
+    }
+    c.lineWidth = 0.6 + (edge.strength / 100) * 2.4
+
+    if (edge.kind === 'link' && edge.strength >= 48 && transform.k > 1.1) {
+      strokeCurrent(src.x, src.y, tgt.x, tgt.y)
+    } else {
+      c.beginPath()
+      c.moveTo(src.x, src.y)
+      c.lineTo(tgt.x, tgt.y)
+      c.stroke()
+    }
+    c.setLineDash([])
+
+    // Flowing particles along the straight segment.
+    const count = Math.max(1, Math.round(edge.strength / 25))
+    c.fillStyle = '#fbbf24'
+    for (let k = 0; k < count; k++) {
+      const t = ((now * edge.particleSpeed * 60) + edge.particleOffset + k / count) % 1
+      const px = src.x + (tgt.x - src.x) * t
+      const py = src.y + (tgt.y - src.y) * t
+      c.globalAlpha = alpha * Math.sin(t * Math.PI)
+      c.beginPath()
+      c.arc(px, py, 2.2, 0, Math.PI * 2)
+      c.fill()
+    }
   }
-  ctx.globalAlpha = 1
+  c.setLineDash([])
+  c.globalAlpha = 1
 }
 
 function drawNodes(now: number) {
   if (!ctx) return
+  const c = ctx
+  const hasSearch = props.searchQuery.trim().length > 0
+  const matches = searchMatchIds.value
+  const isolated = props.isolatedClusterId
+
   for (const node of props.nodes) {
     const pos = getPos(node.id)
     const isHovered = hoveredNodeId.value === node.id
@@ -246,46 +359,64 @@ function drawNodes(now: number) {
 
     // Pulse: async per node via phase + speed
     const pulse = Math.sin(now * node.pulseSpeed + node.pulsePhase)
-    const radiusMod = node.radius + (isHovered ? 4 : pulse * 2)
-    const baseAlpha = hasHover
-      ? (isHovered ? 1 : neighborIds.value.has(node.id) ? 0.9 : 0.25)
-      : 0.85 + pulse * 0.15
+    const r = node.radius + (isHovered ? 4 : pulse * 2)
 
+    // --- Dim factor: combine hover-neighbor, search and isolation dimming ---
+    let dim: number
+    if (hasHover) {
+      dim = isHovered ? 1 : neighborIds.value.has(node.id) ? 0.9 : 0.25
+    } else {
+      dim = 0.85 + pulse * 0.15
+    }
+    if (hasSearch) dim *= matches.has(node.id) ? 1 : 0.18
+    if (isolated) dim *= node.cluster_id === isolated ? 1 : 0.18
+    dim = Math.max(0, Math.min(1, dim))
+
+    // Glow halo (cached sprite) under the body.
+    const sprite = glowSprite(node.color, r)
+    c.globalAlpha = dim * 0.55
+    c.drawImage(sprite, pos.x - sprite.width / 2, pos.y - sprite.height / 2)
+
+    // Extra bright halo when hovered/selected.
     if (isHovered || isSelected) {
-      const gradient = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, radiusMod * 2.5)
+      const gradient = c.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, r * 2.5)
       gradient.addColorStop(0, node.color + '60')
       gradient.addColorStop(1, 'transparent')
-      ctx.globalAlpha = 0.6
-      ctx.fillStyle = gradient
-      ctx.beginPath()
-      ctx.arc(pos.x, pos.y, radiusMod * 2.5, 0, Math.PI * 2)
-      ctx.fill()
+      c.globalAlpha = 0.6
+      c.fillStyle = gradient
+      c.beginPath()
+      c.arc(pos.x, pos.y, r * 2.5, 0, Math.PI * 2)
+      c.fill()
     }
 
-    ctx.globalAlpha = Math.max(0, Math.min(1, baseAlpha))
-    ctx.fillStyle = node.color
-    ctx.beginPath()
-    ctx.arc(pos.x, pos.y, Math.max(1, radiusMod), 0, Math.PI * 2)
-    ctx.fill()
+    // Body
+    c.globalAlpha = dim
+    c.fillStyle = node.color
+    c.beginPath()
+    c.arc(pos.x, pos.y, Math.max(1, r), 0, Math.PI * 2)
+    c.fill()
 
-    ctx.globalAlpha = Math.max(0, Math.min(1, baseAlpha * 0.5))
-    ctx.strokeStyle = '#ffffff'
-    ctx.lineWidth = 0.5
-    ctx.stroke()
+    // White core
+    c.globalAlpha = dim
+    c.fillStyle = '#ffffff'
+    c.beginPath()
+    c.arc(pos.x, pos.y, Math.max(0.5, r * 0.34), 0, Math.PI * 2)
+    c.fill()
 
-    if (isHovered || transform.k > 1.5) {
-      ctx.globalAlpha = Math.max(0, Math.min(1, baseAlpha))
-      ctx.fillStyle = '#ffffff'
-      ctx.font = `${Math.max(10, 12 / transform.k)}px Inter, sans-serif`
-      ctx.textAlign = 'center'
-      ctx.fillText(
+    // Label LOD: zoomed-in, hovered/selected, or a search match.
+    if (transform.k > 1.4 || isHovered || isSelected || (hasSearch && matches.has(node.id))) {
+      c.globalAlpha = dim
+      c.fillStyle = '#ffffff'
+      c.font = `${Math.max(10, 12 / transform.k)}px Inter, sans-serif`
+      c.textAlign = 'center'
+      c.fillText(
         node.title.length > 20 ? node.title.slice(0, 17) + '…' : node.title,
         pos.x,
-        pos.y + radiusMod + 14
+        pos.y + r + 14
       )
     }
   }
-  ctx.globalAlpha = 1
+  c.globalAlpha = 1
 }
 
 // --- Hit testing ---
@@ -344,6 +475,8 @@ function onMouseMove(e: MouseEvent) {
     tooltip.x = e.clientX - contRect.left
     tooltip.y = e.clientY - contRect.top
     tooltip.explanation = edge.explanation
+    tooltip.strength = edge.strength
+    tooltip.isTension = edge.kind === 'tension'
     return
   }
 
