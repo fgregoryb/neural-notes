@@ -18,6 +18,7 @@ export interface Connection {
   note_b_id: string
   strength: number          // 0–100
   explanation: string
+  kind: 'link' | 'tension'
   created_at: string
 }
 
@@ -56,6 +57,7 @@ export interface GraphEdge {
   target: string            // note_b_id
   strength: number          // 0–100
   explanation: string
+  kind: 'link' | 'tension'
   // animation state
   particleOffset: number    // 0–1, progresses each frame
   particleSpeed: number
@@ -82,6 +84,7 @@ export interface AnalysisResult {
     note_b_id: string
     strength: number
     explanation: string
+    kind: 'link' | 'tension'
   }>
   clusters: Array<{
     name: string
@@ -94,13 +97,22 @@ export interface AnalysisResult {
     unanswered_questions: string[]
     orphaned_note_ids: string[]
   }
+  suggested_tags: Array<{ note_id: string; tags: string[] }>
 }
 
 export interface Insight {
   total_notes: number
   total_connections: number
-  most_connected_note: Note | null
+  total_themes: number
+  writing_streak: number
+  most_connected_note: (Note & { connection_count: number }) | null
   orphaned_notes: Note[]
-  top_themes: string[]
   notes_this_week: number
+  // 26 weeks × 7 days, each = note count on that day
+  heatmap: number[][]
+  // one bucket per month (last 6): { month: 'YYYY-MM', byCluster: Record<clusterId, count> }
+  evolution: Array<{ month: string; byCluster: Record<string, number> }>
+  tensions: Array<{ a: Note; b: Note; explanation: string }>
+  weekly_report: string
+  cluster_meta: Array<{ id: string; name: string; color: string }>
 }
