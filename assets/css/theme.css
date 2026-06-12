@@ -1,0 +1,19 @@
+:root {
+  --bg: #0a0b13;        --bg2: #0e1019;       --card: #131524;
+  --glass: rgba(19,21,38,0.72);  --glass2: rgba(24,26,46,0.55);
+  --border: rgba(136,146,255,0.13);  --border2: rgba(136,146,255,0.26);
+  --text: #e8e9f5;      --muted: #9aa1bd;     --faint: #62698a;
+  --accent: #8b93ff;    --accent-deep: #6366f1;
+  --amber: #f5b04c;     --amber-text: #1a1206;
+  --hov: rgba(139,147,255,0.09);
+}
+.light {
+  --bg: #edeff7;        --bg2: #f6f7fc;       --card: #ffffff;
+  --glass: rgba(255,255,255,0.78);  --glass2: rgba(255,255,255,0.55);
+  --border: rgba(70,80,180,0.13);  --border2: rgba(70,80,180,0.26);
+  --text: #1c1e30;      --muted: #5a6080;     --faint: #989eba;
+  --accent: #5a63e8;    --accent-deep: #4f46e5;
+  --amber: #d97706;     --amber-text: #ffffff;
+  --hov: rgba(90,99,232,0.08);
+}
+html, body { background: var(--bg); color: var(--text); }

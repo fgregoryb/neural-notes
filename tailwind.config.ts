@@ -12,6 +12,14 @@ export default {
   theme: {
     extend: {
       colors: {
+        bg: 'var(--bg)',
+        bg2: 'var(--bg2)',
+        card: 'var(--card)',
+        ink: 'var(--text)',
+        muted: 'var(--muted)',
+        faint: 'var(--faint)',
+        accent: 'var(--accent)',
+        'accent-deep': 'var(--accent-deep)',
         neural: {
           50: '#eef2ff',
           100: '#e0e7ff',
