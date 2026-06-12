@@ -15,6 +15,17 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0"/>
           </svg>
         </div>
+        <!-- Cluster filter chips -->
+        <div class="flex gap-1.5 overflow-x-auto pt-2 pb-1 -mx-1 px-1">
+          <button @click="activeCluster = null"
+            class="text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap transition-colors flex-shrink-0"
+            :class="activeCluster === null ? 'bg-neural-600 text-white' : 'text-neural-500 hover:text-white'">Todos</button>
+          <button v-for="cl in connections.clusters.value" :key="cl.id" @click="activeCluster = cl.id"
+            class="text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap transition-colors flex items-center gap-1 flex-shrink-0"
+            :class="activeCluster === cl.id ? 'bg-neural-600 text-white' : 'text-neural-500 hover:text-white'">
+            <span class="w-1.5 h-1.5 rounded-full" :style="{ background: cl.color }" />{{ cl.name }}
+          </button>
+        </div>
       </div>
 
       <!-- New note button -->
@@ -119,6 +130,7 @@ const route = useRoute()
 const selectedNoteId = ref<string | null>(null)
 const searchQuery = ref('')
 const activeTab = ref<'editor' | 'insights'>('editor')
+const activeCluster = ref<string | null>(null)
 
 const selectedNote = computed(() =>
   selectedNoteId.value ? notesComposable.getNote(selectedNoteId.value) : null
@@ -127,7 +139,12 @@ const selectedNote = computed(() =>
 // notesComposable.notes is DeepReadonly — cast back to Note[] so the array
 // satisfies NoteCard's `note: Note` prop in the template
 const filteredNotes = computed<Note[]>(() => {
-  const all = notesComposable.notes.value as Note[]
+  let all = notesComposable.notes.value as Note[]
+  if (activeCluster.value) {
+    const cl = connections.clusters.value.find(c => c.id === activeCluster.value)
+    const ids = new Set(cl?.note_ids ?? [])
+    all = all.filter(n => ids.has(n.id))
+  }
   const q = searchQuery.value.toLowerCase().trim()
   if (!q) return all
   return all.filter(

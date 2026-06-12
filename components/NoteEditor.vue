@@ -48,7 +48,7 @@
       @keydown.ctrl.s.prevent="save"
       @keydown.meta.s.prevent="save"
       placeholder="Escreva seu pensamento... (suporta markdown)"
-      class="flex-1 bg-transparent text-white/90 font-serif text-base leading-relaxed p-4 resize-none focus:outline-none placeholder-white/20"
+      class="flex-1 bg-transparent text-white/90 font-serif text-base leading-[1.8] p-4 resize-none focus:outline-none placeholder-white/20"
     />
 
     <!-- Tags -->
@@ -67,6 +67,15 @@
         placeholder="#tag"
         class="text-xs bg-transparent text-neural-400 placeholder-neural-600 focus:outline-none w-16"
       />
+    </div>
+
+    <!-- AI-suggested tags -->
+    <div v-if="aiSuggestions.length" class="flex flex-wrap items-center gap-2 px-4 pb-2">
+      <span class="text-[11px] text-neural-500">A IA sugere:</span>
+      <button v-for="t in aiSuggestions" :key="t" @click="applySuggested(t)"
+        class="text-xs text-neural-300 border border-dashed border-neural-500/50 rounded-full px-2 py-0.5 hover:bg-white/5 transition-colors">
+        #{{ t }}
+      </button>
     </div>
   </div>
 </template>
@@ -95,6 +104,15 @@ const newTag = ref('')
 const saving = ref(false)
 const saved = ref(false)
 let saveTimer: ReturnType<typeof setTimeout> | null = null
+
+const connections = useConnections()
+
+const aiSuggestions = computed<string[]>(() => {
+  const id = props.note?.id
+  if (!id) return []
+  const all = connections.suggestedTags.value[id] ?? []
+  return all.filter(t => !localTags.value.includes(t))
+})
 
 // Track which note id is currently loaded so the watch below only resets
 // local state when a *different* note arrives — not on every save round-trip
@@ -174,6 +192,11 @@ function addTag() {
 
 function removeTag(tag: string) {
   localTags.value = localTags.value.filter(t => t !== tag)
+  save()
+}
+
+function applySuggested(tag: string) {
+  if (!localTags.value.includes(tag)) localTags.value.push(tag)
   save()
 }
 </script>

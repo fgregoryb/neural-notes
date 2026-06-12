@@ -6,6 +6,7 @@ export function useConnections() {
   const notes = useNotes()
   const connections = useState<Connection[]>('connections', () => [])
   const clusters = useState<Cluster[]>('clusters', () => [])
+  const suggestedTags = useState<Record<string, string[]>>('suggested-tags', () => ({}))
   const lastAnalyzedAt = useState<string | null>('last-analyzed-at', () => null)
 
   async function fetchConnections() {
@@ -40,6 +41,13 @@ export function useConnections() {
     }
     await Promise.all([fetchConnections(), fetchClusters()])
     lastAnalyzedAt.value = new Date().toISOString()
+
+    const known = new Set(notes.notes.value.map(n => n.id))
+    const map: Record<string, string[]> = {}
+    for (const s of result.suggested_tags ?? []) {
+      if (known.has(s.note_id)) map[s.note_id] = s.tags
+    }
+    suggestedTags.value = map
   }
 
   async function persistAnalysis(result: AnalysisResult, userId: string) {
@@ -69,6 +77,7 @@ export function useConnections() {
           note_b_id: c.note_b_id,
           strength: c.strength,
           explanation: c.explanation,
+          kind: c.kind,
         }))
       )
       if (error) throw new Error(error.message)
@@ -90,6 +99,7 @@ export function useConnections() {
   return {
     connections: readonly(connections),
     clusters: readonly(clusters),
+    suggestedTags: readonly(suggestedTags),
     analyzing: ai.analyzing,
     error: ai.error,
     lastAnalyzedAt: readonly(lastAnalyzedAt),
