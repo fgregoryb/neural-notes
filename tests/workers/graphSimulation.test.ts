@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildNodeMap, mergeNodePositions, resolveLinks, type SimNode } from '~/workers/graphSimulation.worker'
+import { buildNodeMap, mergeNodePositions, resolveLinks, computeAnchors, type SimNode } from '~/workers/graphSimulation.worker'
 import type { GraphEdge, GraphNode } from '~/types'
 
 function makeNode(id: string): GraphNode {
@@ -31,6 +31,7 @@ function makeEdge(id: string, source: string, target: string): GraphEdge {
     explanation: 'related',
     particleOffset: 0,
     particleSpeed: 1,
+    kind: 'link',
   }
 }
 
@@ -92,5 +93,21 @@ describe('graphSimulation worker helpers', () => {
     const merged = mergeNodePositions(raw, new Map())
     expect(merged[0]).not.toBe(raw[0]) // copied, not aliased
     expect(merged[0]).toMatchObject({ id: 'a', x: 0, y: 0 })
+  })
+})
+
+describe('computeAnchors', () => {
+  it('makes one anchor per distinct cluster', () => {
+    const nodes = [{ cluster_id: 'a' }, { cluster_id: 'b' }, { cluster_id: 'a' }, { cluster_id: null }]
+    const anchors = computeAnchors(nodes, 800, 600)
+    expect(anchors.size).toBe(2)
+  })
+  it('places anchors within the viewport bounds', () => {
+    const anchors = computeAnchors([{ cluster_id: 'a' }], 800, 600)
+    const p = anchors.get('a')!
+    expect(p.x).toBeGreaterThan(0)
+    expect(p.x).toBeLessThan(800)
+    expect(p.y).toBeGreaterThan(0)
+    expect(p.y).toBeLessThan(600)
   })
 })
