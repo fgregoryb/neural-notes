@@ -1,27 +1,7 @@
 <template>
-  <div class="flex flex-col h-screen">
-    <!-- Top bar -->
-    <div class="flex items-center justify-between px-4 py-3 bg-neural-950/80 backdrop-blur border-b border-white/5 z-10">
-      <div class="flex items-center gap-4">
-        <NuxtLink to="/dashboard" class="text-neural-400 hover:text-white transition-colors text-sm">← Dashboard</NuxtLink>
-        <div class="text-white font-medium text-sm">🧠 Seu Cérebro Neural</div>
-      </div>
-      <div class="flex items-center gap-3 text-xs text-neural-500">
-        <span v-if="connections.error.value" class="text-red-400">Falha na análise: {{ connections.error.value }}</span>
-        <span>{{ graphNodes.length }} notas</span>
-        <span>{{ graphEdges.length }} conexões</span>
-        <button
-          @click="runDiscover()"
-          :disabled="connections.analyzing.value"
-          class="bg-neural-600/30 hover:bg-neural-600/60 border border-neural-600/30 text-neural-300 hover:text-white px-3 py-1 rounded-lg transition-all"
-        >
-          {{ connections.analyzing.value ? '⟳ Analisando...' : '✦ Re-analisar' }}
-        </button>
-      </div>
-    </div>
-
-    <!-- Graph -->
-    <div class="flex-1 relative">
+  <div class="relative h-screen">
+    <!-- Graph (full bleed) -->
+    <div class="w-full h-full relative">
       <ClientOnly>
         <NeuralGraph
           v-if="graphNodes.length > 0"
@@ -29,6 +9,7 @@
           :edges="graphEdges"
           :isolatedClusterId="isolatedClusterId"
           :flashEdgeIds="flashEdgeIds"
+          :searchQuery="searchQuery"
           @nodeClick="openNote"
           @deselect="openedNote = null; isolatedClusterId = null"
         />
@@ -49,7 +30,40 @@
         </div>
       </div>
 
-      <!-- Legend -->
+      <!-- Top-left: title + stats -->
+      <div class="absolute top-4 left-4 z-20 bg-neural-900/70 backdrop-blur border border-white/10 rounded-xl px-3 py-2">
+        <div class="text-white font-semibold text-sm flex items-center gap-2">
+          <NuxtLink to="/dashboard" class="text-neural-400 hover:text-white transition-colors">←</NuxtLink>
+          Seu Cérebro
+        </div>
+        <div class="text-neural-500 text-xs mt-0.5">
+          {{ graphNodes.length }} notas · {{ graphEdges.length }} conexões · {{ clusters.length }} temas<span v-if="connections.lastAnalyzedAt.value"> · última análise {{ formatDate(connections.lastAnalyzedAt.value) }}</span>
+        </div>
+      </div>
+
+      <!-- Top-right: search + discover button -->
+      <div class="absolute top-4 right-4 z-20 flex items-center gap-2">
+        <input v-model="searchQuery" placeholder="Buscar no seu cérebro…"
+          class="bg-neural-900/70 backdrop-blur border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-neural-600 focus:outline-none focus:border-neural-500 w-48 transition-colors" />
+        <button @click="runDiscover()" :disabled="connections.analyzing.value"
+          class="flex items-center gap-2 bg-amber-500/90 hover:bg-amber-400 disabled:opacity-50 text-[#1a1206] text-xs font-semibold px-3 py-1.5 rounded-lg transition-all">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#1a1206]/60"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-[#1a1206]"></span>
+          </span>
+          {{ connections.analyzing.value ? 'Analisando…' : 'Descobrir Conexões' }}
+        </button>
+      </div>
+
+      <!-- Analysis error -->
+      <div v-if="connections.error.value" class="absolute top-16 right-4 z-20 text-red-400 text-xs bg-neural-900/80 px-2 py-1 rounded">Falha na análise: {{ connections.error.value }}</div>
+
+      <!-- Bottom-right: hints -->
+      <div class="absolute bottom-4 right-4 z-20 text-neural-600 text-[11px] text-right leading-relaxed pointer-events-none">
+        scroll: zoom · arraste: mover · arraste nós · 2 cliques: enquadrar
+      </div>
+
+      <!-- Legend (bottom-left) -->
       <div
         v-if="clusters.length"
         class="absolute bottom-4 left-4 bg-neural-950/80 backdrop-blur border border-white/10 rounded-xl p-3 space-y-1.5"
@@ -93,10 +107,15 @@ const isolatedClusterId = ref<string | null>(null)
 const discovering = ref(false)
 const flashEdgeIds = ref<string[]>([])
 const toast = ref<string | null>(null)
+const searchQuery = ref('')
 let flashTimer: ReturnType<typeof setTimeout> | null = null
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 function pairKey(a: string, b: string) { return a < b ? `${a}|${b}` : `${b}|${a}` }
+
+function formatDate(iso: string) {
+  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso))
+}
 
 async function runDiscover() {
   if (connections.analyzing.value) return
