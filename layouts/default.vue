@@ -1,3 +1,14 @@
 <template>
-  <div class="min-h-screen bg-bg text-ink font-sans"><slot /></div>
+  <div class="flex min-h-screen bg-bg text-ink font-sans">
+    <AppSidebar v-if="showSidebar" />
+    <main class="flex-1 min-w-0">
+      <slot />
+    </main>
+  </div>
 </template>
+
+<script setup lang="ts">
+const route = useRoute()
+// Landing + login render full-bleed without the sidebar
+const showSidebar = computed(() => !['/', '/login'].includes(route.path))
+</script>

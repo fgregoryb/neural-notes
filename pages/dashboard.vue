@@ -4,12 +4,6 @@
     <aside class="w-72 flex-shrink-0 flex flex-col bg-neural-950 border-r border-white/5">
       <!-- Header -->
       <div class="p-4 border-b border-white/5">
-        <div class="flex items-center justify-between mb-3">
-          <NuxtLink to="/brain" class="inline-flex items-center gap-1.5 text-xs text-neural-400 hover:text-white transition-colors">
-            <span>🧠</span> Ver grafo neural
-          </NuxtLink>
-          <button @click="auth.logout()" class="text-xs text-neural-600 hover:text-neural-400 transition-colors">Sair</button>
-        </div>
         <!-- Search -->
         <div class="relative">
           <input
@@ -108,7 +102,6 @@ import type { Note } from '~/types'
 
 definePageMeta({ middleware: 'auth' })
 
-const auth = useAuth()
 const notesComposable = useNotes()
 const connections = useConnections()
 const route = useRoute()
