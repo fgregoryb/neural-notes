@@ -30,6 +30,15 @@ export interface Cluster {
   note_ids: string[]
 }
 
+export interface Profile {
+  id: string
+  display_name: string
+  avatar_url: string         // data URL or http(s) URL
+  language: string           // 'pt-br' | 'en' | 'es'
+  claude_api_key: string     // user's own Anthropic key (empty = use server default)
+  updated_at: string
+}
+
 // Graph node — enriched note for d3
 export interface GraphNode {
   id: string

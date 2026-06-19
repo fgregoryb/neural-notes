@@ -175,8 +175,8 @@ function openInGraph(id: string) {
 .chips::-webkit-scrollbar { display: none; }
 .chip {
   flex-shrink: 0;
-  padding: 4px 10px;
-  border-radius: 99px;
+  padding: 4px 12px;
+  border-radius: 13px 5px 13px 5px;
   font-size: 10.5px;
   font-weight: 600;
   cursor: pointer;
@@ -185,8 +185,9 @@ function openInGraph(id: string) {
   color: var(--muted);
   border: 1px solid var(--border);
   white-space: nowrap;
+  transition: border-radius 0.18s ease;
 }
-.chip.on { background: var(--accent-deep); color: #fff; border-color: transparent; }
+.chip.on { background: var(--accent-deep); color: #fff; border-color: transparent; border-radius: 5px 13px 5px 13px; }
 .list-scroll { flex: 1; overflow-y: auto; padding: 2px 10px 18px; }
 .empty-list { text-align: center; padding: 32px 12px; color: var(--faint); font-size: 12.5px; }
 .seed-btn {

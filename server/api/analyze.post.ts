@@ -1,12 +1,13 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { buildAnalysisPrompt } from '../../lib/prompts'
 import { requireUser } from '../utils/requireUser'
+import { useSupabaseServer } from '../../lib/supabaseServer'
 import type { Note, AnalysisResult } from '../../types'
 
 const MAX_NOTES_PER_ANALYSIS = 200
 
 export default defineEventHandler(async (event): Promise<AnalysisResult> => {
-  await requireUser(event)
+  const userId = await requireUser(event)
 
   const config = useRuntimeConfig()
   const { notes } = await readBody<{ notes: Note[] }>(event)
@@ -18,7 +19,10 @@ export default defineEventHandler(async (event): Promise<AnalysisResult> => {
     throw createError({ statusCode: 413, message: `Too many notes (max ${MAX_NOTES_PER_ANALYSIS})` })
   }
 
-  const client = new Anthropic({ apiKey: config.anthropicApiKey })
+  const supabase = useSupabaseServer()
+  const { data: profileRow } = await supabase.from('profiles').select('claude_api_key').eq('id', userId).maybeSingle()
+  const apiKey = profileRow?.claude_api_key || config.anthropicApiKey
+  const client = new Anthropic({ apiKey })
 
   const message = await client.messages.create({
     model: 'claude-opus-4-8',

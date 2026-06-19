@@ -199,38 +199,62 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.brain-view { position: absolute; inset: 0; overflow: hidden; color: var(--text); }
+.brain-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--text);
+  background:
+    radial-gradient(ellipse 55% 50% at 50% 46%, rgba(139,147,255,0.10) 0%, transparent 70%),
+    radial-gradient(ellipse 85% 75% at 50% 50%, var(--bg2) 0%, var(--bg) 100%);
+}
 .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--faint); }
 .topleft { position: absolute; top: 24px; left: 28px; pointer-events: none; z-index: 3; }
-.topright { position: absolute; top: 22px; right: 24px; display: flex; gap: 10px; align-items: center; z-index: 4; }
+.topleft > div:first-child {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.topright { position: absolute; top: 20px; right: 24px; display: flex; gap: 10px; align-items: center; z-index: 4; }
 .search {
-  width: 226px;
-  padding: 9px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
+  width: 240px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border2);
   background: var(--glass);
-  backdrop-filter: blur(14px);
-  font-size: 13px;
+  backdrop-filter: blur(18px);
+  font-size: 13.5px;
+  font-family: 'Manrope', sans-serif;
+  font-weight: 500;
   color: var(--text);
-  font-family: inherit;
   outline: none;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.search:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
 }
 .discover {
-  padding: 9px 16px;
-  border-radius: 10px;
+  padding: 10px 20px;
+  border-radius: 14px;
   border: none;
   cursor: pointer;
-  font-size: 12.5px;
-  font-weight: 650;
-  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  font-family: 'Space Grotesk', sans-serif;
+  letter-spacing: -0.01em;
   background: var(--amber);
   color: var(--amber-text);
-  box-shadow: 0 6px 20px rgba(245, 176, 76, 0.28);
+  box-shadow: 0 6px 24px rgba(245, 176, 76, 0.38);
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  transition: box-shadow 0.15s, transform 0.12s;
 }
-.discover:disabled { opacity: 0.7; }
+.discover:hover { box-shadow: 0 8px 28px rgba(245, 176, 76, 0.52); transform: translateY(-1px); }
+.discover:disabled { opacity: 0.7; transform: none; }
 .blink-dot { width: 6px; height: 6px; border-radius: 99px; background: currentColor; animation: nnBlink 2.2s ease-in-out infinite; }
 .err {
   position: absolute; top: 66px; right: 24px; z-index: 4;
@@ -244,11 +268,12 @@ onUnmounted(() => {
 }
 .pill {
   display: flex; align-items: center; gap: 7px;
-  padding: 6px 11px; border-radius: 99px;
+  padding: 6px 12px; border-radius: 14px 6px 14px 6px;
   font-size: 11.5px; cursor: pointer; font-family: inherit;
   backdrop-filter: blur(12px);
   background: var(--glass2);
   border: 1px solid var(--border);
+  transition: border-radius 0.18s ease;
 }
 .pill-dot { width: 8px; height: 8px; border-radius: 99px; }
 .hints {

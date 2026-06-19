@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { useRuntimeConfig } from '#imports'
-import type { Note, Connection, Cluster } from '~/types'
+import type { Note, Connection, Cluster, Profile } from '~/types'
 
 // Interfaces lack implicit index signatures, so they fail postgrest-js's
 // `Record<string, unknown>` constraint and collapse query types to `never`.
@@ -28,6 +28,12 @@ export type Database = {
         Row: Mapped<Cluster>
         Insert: Mapped<Omit<Cluster, 'id'>>
         Update: Partial<Mapped<Omit<Cluster, 'id' | 'user_id'>>>
+        Relationships: []
+      }
+      profiles: {
+        Row: Mapped<Profile>
+        Insert: Mapped<Omit<Profile, 'updated_at'>> & { language?: string; claude_api_key?: string }
+        Update: Partial<Mapped<Omit<Profile, 'id'>>>
         Relationships: []
       }
     }

@@ -2,13 +2,9 @@
   <div class="sidebar">
     <!-- Brand -->
     <div style="display: flex; gap: 10px; align-items: center; padding: 2px 8px;">
-      <div class="logo">
-        <span class="eye1" />
-        <span class="eye2" />
-        <span class="eye3" />
-      </div>
+      <img src="/logo-neural.png" class="logo" alt="Neural Notes logo" />
       <div>
-        <div style="font-size: 14px; font-weight: 650; letter-spacing: -0.01em;">Neural Notes</div>
+        <div class="wordmark">Neural Notes</div>
         <div style="font-size: 10.5px; color: var(--faint); margin-top: 1px;">your second brain</div>
       </div>
     </div>
@@ -27,34 +23,46 @@
         <svg width="15" height="15" viewBox="0 0 16 16" style="flex-shrink: 0;"><rect x="2" y="8" width="2.8" height="6" rx="1" fill="currentColor" /><rect x="6.6" y="4" width="2.8" height="10" rx="1" fill="currentColor" /><rect x="11.2" y="6.5" width="2.8" height="7.5" rx="1" fill="currentColor" /></svg>
         Insights
       </NuxtLink>
+      <NuxtLink to="/settings" class="nav" :class="{ active: isActive('/settings') }">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+        Settings
+      </NuxtLink>
     </nav>
 
     <div style="flex: 1;" />
 
-    <!-- Theme toggle -->
-    <button class="theme-toggle" @click="theme.toggle()">
-      <span class="amber-dot" />
-      {{ theme.theme.value === 'dark' ? 'Switch to light' : 'Switch to dark' }}
-    </button>
-
     <!-- User block -->
-    <div style="display: flex; align-items: center; gap: 9px; padding: 10px 8px 2px; margin-top: 8px; border-top: 1px solid var(--border);">
-      <div class="avatar">G</div>
-      <div>
-        <div style="font-size: 12px; font-weight: 600;">Gregory Rodrigues</div>
+    <NuxtLink to="/settings" class="user-block">
+      <div class="avatar">
+        <img v-if="profile.profile.value?.avatar_url" :src="profile.profile.value.avatar_url" alt="" />
+        <span v-else>{{ initial }}</span>
+      </div>
+      <div style="text-align: left;">
+        <div style="font-size: 12px; font-weight: 600;">{{ displayName }}</div>
         <div style="font-size: 10.5px; color: var(--faint);">{{ noteCount }} notes captured</div>
       </div>
-    </div>
+    </NuxtLink>
   </div>
 </template>
 
 <script setup lang="ts">
-const theme = useTheme()
 const notes = useNotes()
+const auth = useAuth()
+const profile = useProfile()
 const route = useRoute()
 
 const noteCount = computed(() => notes.notes.value.length)
+
+const fallbackName = computed(() => auth.user.value?.email?.split('@')[0] ?? 'You')
+const displayName = computed(() => profile.profile.value?.display_name || fallbackName.value)
+const initial = computed(() => (displayName.value.trim()[0] || '?').toUpperCase())
+
 function isActive(to: string) { return route.path === to }
+
+onMounted(() => { profile.fetchProfile() })
 </script>
 
 <style scoped>
@@ -72,17 +80,17 @@ function isActive(to: string) { return route.path === to }
   color: var(--text);
 }
 .logo {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  background: radial-gradient(circle at 30% 28%, #8b93ff, #5b48d6 75%);
-  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.45);
-  position: relative;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
   flex-shrink: 0;
 }
-.eye1 { position: absolute; left: 8px; top: 9px; width: 5px; height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.95); }
-.eye2 { position: absolute; right: 7px; bottom: 8px; width: 4px; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.75); }
-.eye3 { position: absolute; right: 8px; top: 7px; width: 3px; height: 3px; border-radius: 99px; background: rgba(255, 255, 255, 0.55); }
+.wordmark {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 15.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
 .nav {
   display: flex;
   align-items: center;
@@ -98,21 +106,22 @@ function isActive(to: string) { return route.path === to }
 }
 .nav:hover { color: var(--text); }
 .nav.active { background: var(--hov); color: var(--text); }
-.theme-toggle {
+.user-block {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 550;
-  font-family: inherit;
+  width: 100%;
+  padding: 10px 8px 2px;
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
   background: transparent;
-  color: var(--muted);
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--text);
+  text-decoration: none;
+  transition: background 0.15s;
 }
-.amber-dot { width: 9px; height: 9px; border-radius: 99px; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.user-block:hover { background: var(--hov); }
 .avatar {
   width: 26px;
   height: 26px;
@@ -125,5 +134,8 @@ function isActive(to: string) { return route.path === to }
   font-size: 11px;
   font-weight: 650;
   color: var(--accent);
+  overflow: hidden;
+  flex-shrink: 0;
 }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
 </style>

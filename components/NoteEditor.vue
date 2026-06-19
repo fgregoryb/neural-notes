@@ -5,6 +5,7 @@
       <div class="meta">{{ metaLine }}</div>
       <div style="display: flex; gap: 8px;">
         <button class="btn-ghost" @click="$emit('openInGraph', note?.id ?? '')">Open in graph</button>
+        <button class="btn-danger" title="Delete note" @click="confirmDelete">Delete</button>
         <button class="btn-save" :disabled="saving" @click="save">{{ saving ? 'Saving…' : 'Save' }}</button>
       </div>
     </div>
@@ -195,6 +196,13 @@ function applySuggested(tag: string) {
   if (!localTags.value.includes(tag)) localTags.value.push(tag)
   save()
 }
+
+function confirmDelete() {
+  if (!props.note) return
+  if (window.confirm('Delete this note? This cannot be undone.')) {
+    emit('delete', props.note.id)
+  }
+}
 </script>
 
 <style scoped>
@@ -230,6 +238,17 @@ function applySuggested(tag: string) {
   font-family: inherit;
 }
 .btn-save:disabled { opacity: 0.6; }
+.btn-danger {
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--border2);
+  background: transparent;
+  color: #fb7185;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+}
 .body-scroll { flex: 1; overflow-y: auto; }
 .body-wrap { max-width: 720px; margin: 0 auto; padding: 36px 44px 60px; }
 .title-input {

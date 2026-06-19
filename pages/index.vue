@@ -8,7 +8,7 @@
           Seu segundo cérebro com IA
         </div>
 
-        <h1 class="text-5xl md:text-7xl font-bold mb-6 bg-gradient-to-br from-white via-neural-200 to-neural-400 bg-clip-text text-transparent leading-tight">
+        <h1 class="text-5xl md:text-7xl font-bold mb-6 bg-gradient-to-br from-white via-neural-200 to-neural-400 bg-clip-text text-transparent leading-tight" style="font-family: 'Space Grotesk', sans-serif;">
           Neural Notes
         </h1>
 

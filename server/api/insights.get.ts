@@ -77,12 +77,16 @@ export default defineEventHandler(async (event): Promise<Insight> => {
     tensions.push({ a, b, explanation: c.explanation })
   }
 
-  const weekly_report = await buildWeeklyReport(userId, {
+  const { data: profileRow } = await supabase.from('profiles').select('claude_api_key').eq('id', userId).maybeSingle()
+
+  const weeklyReportInput: Parameters<typeof buildWeeklyReport>[1] = {
     clusters,
     notes,
     notesThisWeek,
     tensionCount: tensions.length,
-  })
+  }
+  if (profileRow?.claude_api_key) weeklyReportInput.userClaudeKey = profileRow.claude_api_key
+  const weekly_report = await buildWeeklyReport(userId, weeklyReportInput)
 
   return {
     total_notes: notes.length,
@@ -107,6 +111,7 @@ async function buildWeeklyReport(
     notes: Note[]
     notesThisWeek: number
     tensionCount: number
+    userClaudeKey?: string
   },
 ): Promise<string> {
   const today = new Date().toISOString().slice(0, 10)
@@ -118,7 +123,8 @@ async function buildWeeklyReport(
 
   try {
     const config = useRuntimeConfig()
-    if (!config.anthropicApiKey) return fallback
+    const apiKey = input.userClaudeKey || config.anthropicApiKey
+    if (!apiKey) return fallback
 
     const clusterCounts = input.clusters.map(c => ({ name: c.name, count: c.note_ids.length }))
     const recentTitles = [...input.notes]
@@ -126,7 +132,7 @@ async function buildWeeklyReport(
       .map(n => n.title || n.content.slice(0, 40))
       .filter(Boolean)
 
-    const client = new Anthropic({ apiKey: config.anthropicApiKey })
+    const client = new Anthropic({ apiKey })
     const message = await client.messages.create({
       model: 'claude-opus-4-8',
       max_tokens: 400,

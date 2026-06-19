@@ -3,10 +3,8 @@
     <div class="w-full max-w-sm space-y-8">
       <div class="text-center">
         <div class="inline-flex items-center gap-2 mb-2">
-          <div class="w-8 h-8 rounded-full bg-gradient-to-br from-neural-500 to-amber-500 flex items-center justify-center">
-            <span class="text-white text-sm font-bold">N</span>
-          </div>
-          <span class="text-xl font-semibold text-white">Neural Notes</span>
+          <img src="/logo-neural.png" class="w-9 h-9 object-contain" alt="Neural Notes logo" />
+          <span class="text-xl font-semibold text-white" style="font-family: 'Space Grotesk', sans-serif;">Neural Notes</span>
         </div>
         <p class="text-neural-400 text-sm">Seu segundo cérebro conectado</p>
       </div>
