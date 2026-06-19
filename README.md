@@ -2,6 +2,16 @@
 
 Seu segundo cérebro com IA. Capture pensamentos soltos e deixe a IA (Claude) descobrir as conexões invisíveis entre eles, visualizadas como um grafo neural interativo.
 
+## Screenshots
+
+| Your Brain | Notes |
+|---|---|
+| ![Your Brain](docs/screenshots/brain.png) | ![Notes](docs/screenshots/notes.png) |
+
+| Insights | Settings |
+|---|---|
+| ![Insights](docs/screenshots/insights.png) | ![Settings](docs/screenshots/settings.png) |
+
 ## Stack
 
 - **Nuxt 3** (Vue 3, `<script setup>`, TypeScript strict)
